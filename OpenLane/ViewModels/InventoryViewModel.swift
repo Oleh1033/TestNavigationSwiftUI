@@ -32,6 +32,11 @@ public final class InventoryViewModel {
         errorMessage = nil
         do {
             self.vehicles = try await service.fetchVehicles()
+        } catch is CancellationError {
+            // The task was cancelled (e.g. the view disappeared) — not a real
+            // failure, so don't surface it to the user.
+            isLoading = false
+            return
         } catch {
             self.errorMessage = error.localizedDescription
         }

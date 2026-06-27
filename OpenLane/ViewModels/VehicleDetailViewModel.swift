@@ -22,46 +22,79 @@ public final class VehicleDetailViewModel {
     public init(vehicle: Vehicle, service: VehicleServiceProtocol? = nil) {
         self.vehicle = vehicle
         self.service = service ?? MockVehicleService.shared
-        // Suggest a starting default bid amount (+ $100 increment from current price)
-        let currentHighest = vehicle.currentBid ?? vehicle.startingBid
-        self.bidAmountText = String(currentHighest + 100)
+        // Suggest a starting default bid one increment above the current price.
+        self.bidAmountText = String(vehicle.effectivePrice + AuctionRules.minimumBidIncrement)
+    }
+
+    // MARK: - Derived UI State
+
+    /// The lowest amount the service will accept right now.
+    public var minimumBid: Int {
+        vehicle.effectivePrice + AuctionRules.minimumBidIncrement
     }
 
     // MARK: - Actions
 
-    public func placeBid(onSuccess: @escaping (Vehicle) -> Void) async {
+    /// Places the bid currently entered in `bidAmountText`.
+    /// - Returns: `true` when the bid was accepted by the service.
+    @discardableResult
+    public func placeBid() async -> Bool {
         guard let amount = Int(bidAmountText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
             bidErrorMessage = "Please enter a valid whole number for your bid."
-            return
+            return false
         }
 
-        let currentHighest = vehicle.currentBid ?? vehicle.startingBid
-        guard amount > currentHighest else {
-            bidErrorMessage = "Your bid must be higher than the current price of $\(currentHighest.formatted())."
-            return
+        guard amount >= minimumBid else {
+            bidErrorMessage = "Your bid must be at least \(vehicle.formattedPrice(minimumBid))."
+            return false
         }
+
+        return await submit(amount: amount)
+    }
+
+    /// Buys the vehicle outright at its Buy Now price (allowed pre-sale too).
+    @discardableResult
+    public func buyNow() async -> Bool {
+        guard vehicle.buyNowPrice != nil else { return false }
 
         isPlacingBid = true
         bidErrorMessage = nil
         showSuccessMessage = false
+        defer { isPlacingBid = false }
+
+        do {
+            let updatedVehicle = try await service.buyNow(vehicleId: vehicle.id)
+            self.vehicle = updatedVehicle
+            self.showSuccessMessage = true
+            return true
+        } catch {
+            self.bidErrorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    public func incrementBid(by increment: Int) {
+        let currentAmount = Int(bidAmountText) ?? vehicle.effectivePrice
+        bidAmountText = String(currentAmount + increment)
+    }
+
+    // MARK: - Private
+
+    private func submit(amount: Int) async -> Bool {
+        isPlacingBid = true
+        bidErrorMessage = nil
+        showSuccessMessage = false
+        defer { isPlacingBid = false }
 
         do {
             let updatedVehicle = try await service.placeBid(vehicleId: vehicle.id, amount: amount)
             self.vehicle = updatedVehicle
             self.showSuccessMessage = true
-            self.bidAmountText = String(amount + 100) // update suggestion for next bid
-            onSuccess(updatedVehicle)
-        } catch let error as VehicleServiceError {
-            self.bidErrorMessage = error.localizedDescription
+            self.bidAmountText = String(amount + AuctionRules.minimumBidIncrement) // suggestion for next bid
+            return true
         } catch {
             self.bidErrorMessage = error.localizedDescription
+            return false
         }
-
-        isPlacingBid = false
-    }
-
-    public func incrementBid(by increment: Int) {
-        let currentAmount = Int(bidAmountText) ?? (vehicle.currentBid ?? vehicle.startingBid)
-        bidAmountText = String(currentAmount + increment)
     }
 }

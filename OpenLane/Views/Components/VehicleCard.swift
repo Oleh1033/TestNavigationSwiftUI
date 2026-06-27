@@ -108,10 +108,13 @@ struct VehicleCard: View {
                             .foregroundStyle(.secondary)
                             .textCase(.uppercase)
                         
-                        Text(vehicle.currentBid?.formatted(.currency(code: "USD").precision(.fractionLength(0))) ?? vehicle.startingBid.formatted(.currency(code: "USD").precision(.fractionLength(0))))
+                        Text(vehicle.formattedPrice(vehicle.effectivePrice))
                             .font(.title3)
                             .fontWeight(.bold)
                             .foregroundStyle(priceColor)
+
+                        ReserveStatusLabel(vehicle: vehicle, compact: true)
+                            .lineLimit(1)
                     }
                     
                     Spacer()
@@ -206,9 +209,10 @@ struct VehicleCard: View {
             titleStatus: "clean",
             province: "Ontario",
             city: "Mississauga",
+            auctionStart: Date(),
             startingBid: 20500,
             reservePrice: 29000,
-            buyNowPrice: nil,
+            buyNowPrice: 34000,
             images: ["https://placehold.co/800x600/1a1a2e/eaeaea?text=2025+Mazda+CX-5+Photo+1"],
             sellingDealership: "Highway 7 Auto Sales",
             lot: "A-0001",

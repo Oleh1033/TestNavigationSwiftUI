@@ -33,7 +33,10 @@ struct VehicleDetailView: View {
                         
                         // MARK: - Auction Timer Banner
                         auctionTimerBanner
-                        
+
+                        // MARK: - Buy Now Banner
+                        buyNowBanner
+
                         // MARK: - Key Specifications
                         specificationsGrid
                         
@@ -173,6 +176,34 @@ struct VehicleDetailView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
+    // MARK: - Buy Now Banner
+    @ViewBuilder
+    private var buyNowBanner: some View {
+        if let buyNow = viewModel.vehicle.buyNowPrice {
+            HStack(spacing: 10) {
+                Image(systemName: "bolt.fill")
+                    .foregroundStyle(.green)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Buy Now Available")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.primary)
+                    Text("Skip the bidding and purchase outright.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(viewModel.vehicle.formattedPrice(buyNow))
+                    .font(.headline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.green)
+            }
+            .padding()
+            .background(Color.green.opacity(0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
     private var timerBannerBgColor: Color {
         switch viewModel.vehicle.auctionStatus {
         case .live: return .red
@@ -194,6 +225,8 @@ struct VehicleDetailView: View {
                 specItem(label: "Drivetrain", value: viewModel.vehicle.drivetrain, icon: "point.topleft.down.to.point.bottomright.curvepath")
                 specItem(label: "Fuel Type", value: viewModel.vehicle.fuelType.capitalized, icon: "fuelpump")
                 specItem(label: "Title Status", value: viewModel.vehicle.titleStatus.capitalized, icon: "doc.text")
+                specItem(label: "Exterior", value: viewModel.vehicle.exteriorColor, icon: "paintpalette")
+                specItem(label: "Interior", value: viewModel.vehicle.interiorColor, icon: "paintpalette.fill")
                 specItem(label: "VIN", value: viewModel.vehicle.vin, icon: "number")
             }
             
@@ -376,9 +409,11 @@ struct VehicleDetailView: View {
                         .fontWeight(.bold)
                         .foregroundStyle(bottomPriceColor)
                     
-                    Text("\(viewModel.vehicle.bidCount) bids placed")
+                    Text(viewModel.vehicle.bidCount == 0 ? "No bids yet" : "\(viewModel.vehicle.bidCount) bids placed")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+
+                    ReserveStatusLabel(vehicle: viewModel.vehicle)
                 }
                 
                 Spacer()
@@ -396,7 +431,7 @@ struct VehicleDetailView: View {
                         .background(bidButtonColor)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-                .disabled(viewModel.vehicle.auctionStatus != .live)
+                .disabled(!canUseBottomAction)
                 .frame(width: 180)
             }
             .padding(.horizontal, 16)
@@ -406,8 +441,15 @@ struct VehicleDetailView: View {
         }
     }
 
+
     private var bottomPriceColor: Color {
         viewModel.vehicle.auctionStatus == .closed ? .secondary : .primary
+    }
+
+    /// The bottom button is actionable for live auctions (bidding) and for any
+    /// auction that still offers Buy Now (e.g. an upcoming pre-sale purchase).
+    private var canUseBottomAction: Bool {
+        viewModel.vehicle.auctionStatus == .live || viewModel.vehicle.isBuyNowAvailable
     }
 
     private var bidButtonTitle: String {
@@ -415,7 +457,7 @@ struct VehicleDetailView: View {
         case .live:
             return "Place Bid"
         case .upcoming:
-            return "Starts Soon"
+            return viewModel.vehicle.isBuyNowAvailable ? "Buy Now" : "Starts Soon"
         case .closed:
             return "Auction Closed"
         }
@@ -426,7 +468,7 @@ struct VehicleDetailView: View {
         case .live:
             return .blue
         case .upcoming:
-            return .blue.opacity(0.4)
+            return viewModel.vehicle.isBuyNowAvailable ? .green : .blue.opacity(0.4)
         case .closed:
             return .secondary.opacity(0.4)
         }
@@ -456,9 +498,10 @@ struct VehicleDetailView: View {
             titleStatus: "clean",
             province: "Ontario",
             city: "Mississauga",
+            auctionStart: Date(),
             startingBid: 20500,
             reservePrice: 29000,
-            buyNowPrice: nil,
+            buyNowPrice: 34000,
             images: ["https://placehold.co/800x600/1a1a2e/eaeaea?text=2025+Mazda+CX-5+Photo+1"],
             sellingDealership: "Highway 7 Auto Sales",
             lot: "A-0001",

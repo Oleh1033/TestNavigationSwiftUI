@@ -13,6 +13,13 @@ public enum AuctionStatus: String, Codable, CaseIterable {
     case closed = "Closed"
 }
 
+/// Shared auction business rules so the ViewModel and the service validate
+/// against the exact same numbers (no client/server drift).
+public enum AuctionRules {
+    /// Minimum amount a new bid must exceed the current price by.
+    public static let minimumBidIncrement = 100
+}
+
 public struct Vehicle: Codable, Identifiable, Hashable {
     public let id: UUID
     public let vin: String
@@ -34,6 +41,7 @@ public struct Vehicle: Codable, Identifiable, Hashable {
     public let titleStatus: String
     public let province: String
     public let city: String
+    public let auctionStart: Date
     public let startingBid: Int
     public let reservePrice: Int?
     public let buyNowPrice: Int?
@@ -64,6 +72,7 @@ public struct Vehicle: Codable, Identifiable, Hashable {
         case titleStatus = "title_status"
         case province
         case city
+        case auctionStart = "auction_start"
         case startingBid = "starting_bid"
         case reservePrice = "reserve_price"
         case buyNowPrice = "buy_now_price"
@@ -99,53 +108,124 @@ public struct Vehicle: Codable, Identifiable, Hashable {
         "\(city), \(province)"
     }
 
-    // MARK: - Dynamic Mock Auction Properties
-    // Based on the ID hash to make a robust, realistic scheduling simulation.
+    /// The price a buyer currently has to beat.
+    public var effectivePrice: Int {
+        currentBid ?? startingBid
+    }
 
-    public var auctionStatus: AuctionStatus {
-        let hash = abs(id.hashValue)
-        let stateMod = hash % 10
-        if stateMod < 4 {
-            return .live
-        } else if stateMod < 7 {
-            return .upcoming
-        } else {
-            return .closed
+    public func formattedPrice(_ value: Int) -> String {
+        value.formatted(.currency(code: "USD").precision(.fractionLength(0)))
+    }
+
+    // MARK: - Reserve / Buy Now
+
+    public var hasReserve: Bool { reservePrice != nil }
+
+    /// Buyer-facing reserve status. We deliberately never expose the reserve
+    /// *amount* (that stays secret) — only the binary met / not-met signal, the
+    /// way real auctions do.
+    public enum ReserveState {
+        case met            // current bid has reached the seller's hidden floor
+        case notMet         // active auction, floor not yet reached
+        case notMetClosed   // auction ended below the floor
+    }
+
+    /// `nil` means: don't surface anything. We hide "not met" on auctions that
+    /// haven't received a bid yet, to avoid discouraging noise before bidding
+    /// has even started.
+    public var reserveState: ReserveState? {
+        guard let reservePrice else { return nil }
+
+        if (currentBid ?? 0) >= reservePrice {
+            return .met
+        }
+        if auctionStatus == .closed {
+            return .notMetClosed
+        }
+        return bidCount > 0 ? .notMet : nil
+    }
+
+    public var reserveStatusText: String {
+        switch reserveState {
+        case .met:
+            return "Reserve met"
+        case .notMet:
+            return "Reserve not met"
+        case .notMetClosed:
+            // If there was a high bid, the lot goes to the seller for approval;
+            // otherwise it simply didn't sell.
+            return currentBid != nil ? "Did not meet reserve · pending seller approval"
+                                     : "Did not meet reserve"
+        case .none:
+            return ""
         }
     }
 
-    public var auctionEndDate: Date {
-        let hash = abs(id.hashValue)
-        let hoursOffset = (hash % 12) + 1 // 1 to 12 hours from now
-        
-        switch auctionStatus {
-        case .live:
-            // Ends hours in the future
-            return Date().addingTimeInterval(TimeInterval(hoursOffset * 3600))
-        case .upcoming:
-            // Starts in future, ends 24 hours later
-            return Date().addingTimeInterval(TimeInterval((hoursOffset + 24) * 3600))
-        case .closed:
-            // Ended in the past
-            return Date().addingTimeInterval(TimeInterval(-hoursOffset * 3600))
-        }
+    public var hasBuyNow: Bool { buyNowPrice != nil }
+
+    /// Buy Now is offered before and during the auction (pre-sale and live), as
+    /// long as the auction hasn't closed and the price hasn't already climbed
+    /// past the Buy Now price.
+    public var isBuyNowAvailable: Bool {
+        guard let buyNowPrice else { return false }
+        return auctionStatus != .closed && buyNowPrice > effectivePrice
+    }
+
+    // MARK: - Auction Scheduling (normalized to "now")
+    // The dataset's `auction_start` values are synthetic scheduling data that
+    // cluster in early April 2026. We deterministically normalize them around
+    // the app's launch time so the prototype always shows a realistic — and
+    // *stable* — mix of live / upcoming / closed auctions with working
+    // countdowns, instead of deriving state from a random per-launch hash.
+
+    private enum Schedule {
+        /// Captured once per launch so normalized dates stay constant during the
+        /// session — countdown timers must not reset on every SwiftUI re-render.
+        static let launchDate = Date()
+
+        /// Reference point within the dataset window that maps onto "now". Chosen
+        /// (~55% through the window) together with `timeScale` to yield a
+        /// realistic mix of live / upcoming / closed auctions.
+        static let datasetAnchor: Date = {
+            var components = DateComponents()
+            components.year = 2026
+            components.month = 4
+            components.day = 3
+            components.hour = 22
+            components.timeZone = TimeZone(identifier: "UTC")
+            return Calendar(identifier: .gregorian).date(from: components) ?? Date()
+        }()
+
+        /// Compresses the ~6.5-day dataset spread around "now" so a healthy
+        /// share of auctions are live at any moment (≈63 live / 88 upcoming /
+        /// 49 closed for the bundled 200-vehicle dataset).
+        static let timeScale = 0.5
+    }
+
+    /// Deterministic auction length (12–36h) derived from the VIN so it never
+    /// changes between launches.
+    private var auctionDurationHours: Int {
+        let stable = vin.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+        return 12 + (stable % 25)
     }
 
     public var auctionStartDate: Date {
-        switch auctionStatus {
-        case .live:
-            // Started hours in the past
-            let hash = abs(id.hashValue)
-            let hoursOffset = (hash % 6) + 1
-            return Date().addingTimeInterval(TimeInterval(-hoursOffset * 3600))
-        case .upcoming:
-            // Starts in future
-            let hash = abs(id.hashValue)
-            let hoursOffset = (hash % 12) + 1
-            return Date().addingTimeInterval(TimeInterval(hoursOffset * 3600))
-        case .closed:
-            // Ended, started 24 hours before ending
-            return auctionEndDate.addingTimeInterval(-24 * 3600)
+        let scaledOffset = auctionStart.timeIntervalSince(Schedule.datasetAnchor) * Schedule.timeScale
+        return Schedule.launchDate.addingTimeInterval(scaledOffset)
+    }
+
+    public var auctionEndDate: Date {
+        auctionStartDate.addingTimeInterval(TimeInterval(auctionDurationHours * 3600))
+    }
+
+    public var auctionStatus: AuctionStatus {
+        let now = Date()
+        if now < auctionStartDate {
+            return .upcoming
+        } else if now < auctionEndDate {
+            return .live
+        } else {
+            return .closed
         }
     }
 }
