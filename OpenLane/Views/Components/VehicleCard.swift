@@ -1,0 +1,221 @@
+//
+//  VehicleCard.swift
+//  OpenLane
+//
+//  Created by Antigravity on 2026-06-27.
+//
+
+import SwiftUI
+
+struct VehicleCard: View {
+    let vehicle: Vehicle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // MARK: - Photo Header
+            ZStack(alignment: .topLeading) {
+                // Async image with a nice placeholder
+                AsyncImage(url: URL(string: vehicle.images.first ?? "")) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(height: 180)
+                            .clipped()
+                    case .failure, .empty:
+                        ZStack {
+                            LinearGradient(
+                                colors: [Color(uiColor: .systemGray5), Color(uiColor: .systemGray6)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            
+                            VStack(spacing: 8) {
+                                Image(systemName: "car.fill")
+                                    .font(.system(size: 40))
+                                    .foregroundStyle(.secondary)
+                                Text(vehicle.displayTitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .bold()
+                            }
+                        }
+                        .frame(height: 180)
+                    @unknown default:
+                        EmptyView()
+                    }
+                }
+                
+                // Badges overlay
+                HStack {
+                    StatusBadge(status: vehicle.auctionStatus)
+                    Spacer()
+                    // Condition grade badge
+                    HStack(spacing: 2) {
+                        Image(systemName: "star.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.yellow)
+                        Text(vehicle.formattedGrade)
+                            .font(.caption2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(.primary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                }
+                .padding(10)
+            }
+            .frame(height: 180)
+            
+            // MARK: - Card Body
+            VStack(alignment: .leading, spacing: 10) {
+                // Title and Subtitle
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(vehicle.displayTitle)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    
+                    Text(vehicle.displaySubtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                
+                // Specifications row
+                HStack(spacing: 12) {
+                    Label(vehicle.formattedOdometer, systemImage: "speedometer")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    
+                    Label(vehicle.displayLocation, systemImage: "mappin.and.ellipse")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                
+                Divider()
+                    .padding(.vertical, 2)
+                
+                // MARK: - Price / Bid Info & Countdown Row
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(vehicle.auctionStatus == .closed ? "Final Bid" : (vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .textCase(.uppercase)
+                        
+                        Text(vehicle.currentBid?.formatted(.currency(code: "USD").precision(.fractionLength(0))) ?? vehicle.startingBid.formatted(.currency(code: "USD").precision(.fractionLength(0))))
+                            .font(.title3)
+                            .fontWeight(.bold)
+                            .foregroundStyle(priceColor)
+                    }
+                    
+                    Spacer()
+                    
+                    // Countdown timer
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(timerLabel)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .textCase(.uppercase)
+                        
+                        if vehicle.auctionStatus == .live {
+                            HStack(spacing: 3) {
+                                Image(systemName: "timer")
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                                Text(vehicle.auctionEndDate, style: .timer)
+                                    .font(.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.red)
+                                    .monospacedDigit()
+                            }
+                        } else if vehicle.auctionStatus == .upcoming {
+                            HStack(spacing: 3) {
+                                Image(systemName: "calendar")
+                                    .font(.caption)
+                                    .foregroundStyle(.blue)
+                                Text(vehicle.auctionStartDate, style: .relative)
+                                    .font(.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.blue)
+                            }
+                        } else {
+                            Text("Ended")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .padding(12)
+        }
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 3)
+    }
+    
+    private var priceColor: Color {
+        switch vehicle.auctionStatus {
+        case .live:
+            return .primary
+        case .upcoming:
+            return .blue
+        case .closed:
+            return .secondary
+        }
+    }
+    
+    private var timerLabel: String {
+        switch vehicle.auctionStatus {
+        case .live:
+            return "Time Left"
+        case .upcoming:
+            return "Starts In"
+        case .closed:
+            return "Auction Status"
+        }
+    }
+}
+
+#Preview {
+    Group {
+        VehicleCard(vehicle: Vehicle(
+            id: UUID(),
+            vin: "TEST12345678",
+            year: 2025,
+            make: "Mazda",
+            model: "CX-5",
+            trim: "Turbo",
+            bodyStyle: "SUV",
+            exteriorColor: "Blue",
+            interiorColor: "Light Grey",
+            engine: "2.5L I4",
+            transmission: "automatic",
+            drivetrain: "FWD",
+            odometerKm: 24534,
+            fuelType: "gasoline",
+            conditionGrade: 4.0,
+            conditionReport: "Very clean.",
+            damageNotes: [],
+            titleStatus: "clean",
+            province: "Ontario",
+            city: "Mississauga",
+            startingBid: 20500,
+            reservePrice: 29000,
+            buyNowPrice: nil,
+            images: ["https://placehold.co/800x600/1a1a2e/eaeaea?text=2025+Mazda+CX-5+Photo+1"],
+            sellingDealership: "Highway 7 Auto Sales",
+            lot: "A-0001",
+            currentBid: 21000,
+            bidCount: 11
+        ))
+        .padding()
+        .background(Color(uiColor: .systemGroupedBackground))
+    }
+}
