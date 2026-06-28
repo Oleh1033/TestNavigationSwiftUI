@@ -11,6 +11,7 @@ struct VehicleDetailView: View {
     @State private var viewModel: VehicleDetailViewModel
     let onBidSuccess: (Vehicle) -> Void
     @State private var showBidSheet = false
+    @Environment(BidActivityStore.self) private var activity
 
     init(vehicle: Vehicle, onBidSuccess: @escaping (Vehicle) -> Void) {
         self.onBidSuccess = onBidSuccess
@@ -59,8 +60,14 @@ struct VehicleDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor) // Hides "Back" text in iOS 16+ for cleaner title
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                FavoriteButton(id: viewModel.vehicle.id)
+            }
+        }
         .sheet(isPresented: $showBidSheet) {
             BidSheetView(viewModel: viewModel, onBidSuccess: onBidSuccess)
+                .environment(activity)
         }
     }
 
@@ -413,6 +420,10 @@ struct VehicleDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
+                    if let participation = activity.participation(for: viewModel.vehicle) {
+                        BidActivityBadge(participation: participation)
+                    }
+
                     ReserveStatusLabel(vehicle: viewModel.vehicle)
                 }
                 
@@ -509,4 +520,5 @@ struct VehicleDetailView: View {
             bidCount: 11
         ), onBidSuccess: { _ in })
     }
+    .environment(BidActivityStore())
 }

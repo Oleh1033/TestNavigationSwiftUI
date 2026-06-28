@@ -9,7 +9,16 @@ import SwiftUI
 
 struct InventoryView: View {
     @State private var viewModel = InventoryViewModel()
+    @State private var activity = BidActivityStore()
     @State private var showFiltersSheet = false
+    @State private var showSavedOnly = false
+
+    /// Vehicles after VM filtering, then the view-level "Saved" toggle (favorites
+    /// live in the session store, not the inventory VM).
+    private var displayedVehicles: [Vehicle] {
+        let base = viewModel.filteredVehicles
+        return showSavedOnly ? base.filter { activity.isFavorite($0.id) } : base
+    }
 
     var body: some View {
         NavigationStack {
@@ -30,7 +39,7 @@ struct InventoryView: View {
                         loadingView
                     } else if let errorMessage = viewModel.errorMessage, viewModel.vehicles.isEmpty {
                         errorView(message: errorMessage)
-                    } else if viewModel.filteredVehicles.isEmpty {
+                    } else if displayedVehicles.isEmpty {
                         emptyStateView
                     } else {
                         inventoryScrollView
@@ -44,6 +53,7 @@ struct InventoryView: View {
                 await viewModel.loadVehicles()
             }
         }
+        .environment(activity)
     }
 
     // MARK: - Loading View
@@ -145,6 +155,25 @@ struct InventoryView: View {
                     )
                 }
 
+                // Saved / Watchlist toggle
+                Button(action: { showSavedOnly.toggle() }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: showSavedOnly ? "heart.fill" : "heart")
+                        Text(activity.favoritesCount > 0 ? "Saved (\(activity.favoritesCount))" : "Saved")
+                    }
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(showSavedOnly ? Color.red : Color(uiColor: .tertiarySystemGroupedBackground))
+                    .foregroundStyle(showSavedOnly ? .white : .primary)
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(showSavedOnly ? Color.red : Color(uiColor: .separator), lineWidth: 0.5)
+                    )
+                }
+
                 // Clear Filters indicator
                 if filtersAreActive {
                     Button(action: { clearFilters() }) {
@@ -189,6 +218,7 @@ struct InventoryView: View {
         viewModel.selectedMakeFilter != nil ||
         viewModel.selectedBodyStyleFilter != nil ||
         viewModel.selectedStatusFilter != nil ||
+        showSavedOnly ||
         !viewModel.searchText.isEmpty
     }
 
@@ -196,30 +226,75 @@ struct InventoryView: View {
         viewModel.selectedMakeFilter = nil
         viewModel.selectedBodyStyleFilter = nil
         viewModel.selectedStatusFilter = nil
+        showSavedOnly = false
         viewModel.searchText = ""
     }
 
     // MARK: - Scroll View List
     private var inventoryScrollView: some View {
         ScrollView {
+            resultsSortBar
+
             LazyVStack(spacing: 16) {
-                ForEach(viewModel.filteredVehicles) { vehicle in
-                    NavigationLink(destination: VehicleDetailView(vehicle: vehicle, onBidSuccess: { updatedVehicle in
-                        // Reactive state update: updates the VM's array directly!
-                        viewModel.updateVehicle(updatedVehicle)
-                    })) {
-                        VehicleCard(vehicle: vehicle)
-                            .contentShape(Rectangle()) // makes entire card area tappable
+                ForEach(displayedVehicles) { vehicle in
+                    // The heart is overlaid on top of (and outside) the
+                    // NavigationLink so tapping it toggles the watchlist instead
+                    // of pushing the detail screen.
+                    ZStack(alignment: .topTrailing) {
+                        NavigationLink(destination: VehicleDetailView(vehicle: vehicle, onBidSuccess: { updatedVehicle in
+                            // Reactive state update: updates the VM's array directly!
+                            viewModel.updateVehicle(updatedVehicle)
+                        })) {
+                            VehicleCard(vehicle: vehicle)
+                                .contentShape(Rectangle()) // makes entire card area tappable
+                        }
+                        .buttonStyle(PlainButtonStyle()) // disables standard NavigationLink blue text/fade styling
+
+                        FavoriteButton(id: vehicle.id, overlay: true)
+                            .padding(10)
                     }
-                    .buttonStyle(PlainButtonStyle()) // disables standard NavigationLink blue text/fade styling
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.bottom, 12)
         }
         .refreshable {
             await viewModel.loadVehicles()
         }
+    }
+
+    // MARK: - Results / Sort Bar
+    private var resultsSortBar: some View {
+        HStack {
+            Text("Showing \(displayedVehicles.count) vehicles")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Menu {
+                ForEach(InventoryViewModel.SortOption.allCases) { option in
+                    Button(action: { viewModel.sortOption = option }) {
+                        if viewModel.sortOption == option {
+                            Label(option.rawValue, systemImage: "checkmark")
+                        } else {
+                            Text(option.rawValue)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.up.arrow.down")
+                    Text("Sort: \(viewModel.sortOption.rawValue)")
+                }
+                .font(.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(.blue)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
     }
 }
 

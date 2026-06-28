@@ -11,6 +11,7 @@ struct BidSheetView: View {
     @Bindable var viewModel: VehicleDetailViewModel
     let onBidSuccess: (Vehicle) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(BidActivityStore.self) private var activity
 
     var body: some View {
         NavigationStack {
@@ -239,12 +240,20 @@ struct BidSheetView: View {
 
     private func submitBid() async {
         let success = await viewModel.placeBid()
-        if success { await handleSuccess() }
+        if success {
+            activity.recordBid(vehicleId: viewModel.vehicle.id,
+                               amount: viewModel.vehicle.currentBid ?? 0)
+            await handleSuccess()
+        }
     }
 
     private func performBuyNow() async {
         let success = await viewModel.buyNow()
-        if success { await handleSuccess() }
+        if success {
+            activity.recordPurchase(vehicleId: viewModel.vehicle.id,
+                                    amount: viewModel.vehicle.currentBid ?? 0)
+            await handleSuccess()
+        }
     }
 
     private func handleSuccess() async {

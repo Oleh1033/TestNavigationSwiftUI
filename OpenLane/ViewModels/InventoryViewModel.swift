@@ -11,6 +11,14 @@ import Observation
 @Observable
 @MainActor
 public final class InventoryViewModel {
+    public enum SortOption: String, CaseIterable, Identifiable {
+        case endingSoonest = "Ending soonest"
+        case lowestPrice = "Lowest price"
+        case highestPrice = "Highest price"
+        case lowestMileage = "Lowest mileage"
+        public var id: String { rawValue }
+    }
+
     private let service: VehicleServiceProtocol
 
     public var vehicles: [Vehicle] = []
@@ -18,6 +26,7 @@ public final class InventoryViewModel {
     public var selectedMakeFilter: String? = nil
     public var selectedBodyStyleFilter: String? = nil
     public var selectedStatusFilter: AuctionStatus? = nil
+    public var sortOption: SortOption = .endingSoonest
     public var isLoading: Bool = false
     public var errorMessage: String? = nil
 
@@ -76,6 +85,36 @@ public final class InventoryViewModel {
             }
 
             return true
+        }
+        .sorted(by: isOrderedBefore)
+    }
+
+    /// Sort comparator. "Ending soonest" groups live lots first (nearest end),
+    /// then upcoming (nearest start), then closed — which reads more naturally
+    /// than sorting purely by a raw end timestamp that buries live lots under
+    /// already-ended ones.
+    private func isOrderedBefore(_ a: Vehicle, _ b: Vehicle) -> Bool {
+        switch sortOption {
+        case .endingSoonest:
+            return sortKey(a) < sortKey(b)
+        case .lowestPrice:
+            return a.effectivePrice < b.effectivePrice
+        case .highestPrice:
+            return a.effectivePrice > b.effectivePrice
+        case .lowestMileage:
+            return a.odometerKm < b.odometerKm
+        }
+    }
+
+    private func sortKey(_ vehicle: Vehicle) -> (Int, TimeInterval) {
+        switch vehicle.auctionStatus {
+        case .live:
+            return (0, vehicle.auctionEndDate.timeIntervalSinceReferenceDate)
+        case .upcoming:
+            return (1, vehicle.auctionStartDate.timeIntervalSinceReferenceDate)
+        case .closed:
+            // Most recently ended first.
+            return (2, -vehicle.auctionEndDate.timeIntervalSinceReferenceDate)
         }
     }
 

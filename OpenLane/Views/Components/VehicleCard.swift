@@ -10,6 +10,8 @@ import SwiftUI
 struct VehicleCard: View {
     let vehicle: Vehicle
 
+    @Environment(BidActivityStore.self) private var activity
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // MARK: - Photo Header
@@ -47,10 +49,11 @@ struct VehicleCard: View {
                     }
                 }
                 
-                // Badges overlay
-                HStack {
+                // Badges overlay (status + grade on the left; the watchlist
+                // heart is overlaid at the row level so it stays clear of the
+                // navigation tap target).
+                HStack(spacing: 6) {
                     StatusBadge(status: vehicle.auctionStatus)
-                    Spacer()
                     // Condition grade badge
                     HStack(spacing: 2) {
                         Image(systemName: "star.fill")
@@ -65,6 +68,7 @@ struct VehicleCard: View {
                     .padding(.vertical, 4)
                     .background(.ultraThinMaterial)
                     .clipShape(Capsule())
+                    Spacer()
                 }
                 .padding(10)
             }
@@ -107,25 +111,48 @@ struct VehicleCard: View {
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .textCase(.uppercase)
-                        
+
                         Text(vehicle.formattedPrice(vehicle.effectivePrice))
                             .font(.title3)
                             .fontWeight(.bold)
                             .foregroundStyle(priceColor)
 
+                        Text(vehicle.bidCount == 0 ? "No bids yet" : "\(vehicle.bidCount) bids")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+
+                        // My standing on this lot (high bid / purchased), if any.
+                        if let participation = activity.participation(for: vehicle) {
+                            BidActivityBadge(participation: participation, compact: true)
+                                .lineLimit(1)
+                        }
+
                         ReserveStatusLabel(vehicle: vehicle, compact: true)
                             .lineLimit(1)
                     }
-                    
+
                     Spacer()
-                    
+
                     // Countdown timer
                     VStack(alignment: .trailing, spacing: 2) {
+                        // Buy Now price, when offered
+                        if vehicle.isBuyNowAvailable, let buyNow = vehicle.buyNowPrice {
+                            Text("Buy now")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .textCase(.uppercase)
+                            Text(vehicle.formattedPrice(buyNow))
+                                .font(.subheadline)
+                                .fontWeight(.bold)
+                                .foregroundStyle(.green)
+                                .padding(.bottom, 4)
+                        }
+
                         Text(timerLabel)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .textCase(.uppercase)
-                        
+
                         if vehicle.auctionStatus == .live {
                             HStack(spacing: 3) {
                                 Image(systemName: "timer")
@@ -222,4 +249,5 @@ struct VehicleCard: View {
         .padding()
         .background(Color(uiColor: .systemGroupedBackground))
     }
+    .environment(BidActivityStore())
 }
