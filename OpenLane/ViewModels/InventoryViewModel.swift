@@ -21,6 +21,7 @@ public final class InventoryViewModel {
 
     private let service: VehicleServiceProtocol
     private let activity: any BidActivityStoring
+    nonisolated private let updateObserver: TaskReference = TaskReference()
 
     public var vehicles: [Vehicle] = []
     public var searchText: String = ""
@@ -35,15 +36,19 @@ public final class InventoryViewModel {
     public init(activity: any BidActivityStoring, service: VehicleServiceProtocol) {
         self.activity = activity
         self.service = service
-        setupUpdateObserver()
-    }
-
-    private func setupUpdateObserver() {
-        Task { [weak self] in
-            for await updatedVehicle in service.vehicleUpdates {
-                self?.updateVehicle(updatedVehicle)
+        
+        let task = Task { [weak self] in
+            let stream = service.vehicleUpdates
+            for await updatedVehicle in stream {
+                guard let self = self else { break }
+                self.updateVehicle(updatedVehicle)
             }
         }
+        self.updateObserver.set(task)
+    }
+
+    deinit {
+        updateObserver.cancel()
     }
 
     /// Builds the detail view model for a lot, injecting the same service and

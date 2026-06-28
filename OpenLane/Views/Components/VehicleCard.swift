@@ -16,37 +16,32 @@ struct VehicleCard: View {
         VStack(alignment: .leading, spacing: 0) {
             // MARK: - Photo Header
             ZStack(alignment: .topLeading) {
-                // Async image with a nice placeholder
-                AsyncImage(url: URL(string: vehicle.images.first ?? "")) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(height: 180)
-                            .clipped()
-                    case .failure, .empty:
-                        ZStack {
-                            LinearGradient(
-                                colors: [Color(uiColor: .systemGray5), Color(uiColor: .systemGray6)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                            
-                            VStack(spacing: 8) {
-                                Image(systemName: "car.fill")
-                                    .font(.system(size: 40))
-                                    .foregroundStyle(.secondary)
-                                Text(vehicle.displayTitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .bold()
-                            }
-                        }
+                // Cached image with a nice placeholder
+                CachedAsyncImage(url: URL(string: vehicle.images.first ?? "")) { image in
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
                         .frame(height: 180)
-                    @unknown default:
-                        EmptyView()
+                        .clipped()
+                } placeholder: {
+                    ZStack {
+                        LinearGradient(
+                            colors: [Color(uiColor: .systemGray5), Color(uiColor: .systemGray6)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        
+                        VStack(spacing: 8) {
+                            Image(systemName: "car.fill")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.secondary)
+                            Text(vehicle.displayTitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .bold()
+                        }
                     }
+                    .frame(height: 180)
                 }
                 
                 // Badges overlay (status + grade on the left; the watchlist

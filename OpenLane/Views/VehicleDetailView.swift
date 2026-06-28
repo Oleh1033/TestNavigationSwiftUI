@@ -76,20 +76,16 @@ struct VehicleDetailView: View {
                 placeholderImage
             } else {
                 ForEach(viewModel.vehicle.images, id: \.self) { imageUrl in
-                    AsyncImage(url: URL(string: imageUrl)) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(height: 250)
-                                .clipped()
-                        case .failure, .empty:
-                            placeholderImage
-                        @unknown default:
-                            EmptyView()
-                        }
+                    CachedAsyncImage(url: URL(string: imageUrl)) { image in
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(height: 250)
+                            .clipped()
+                    } placeholder: {
+                        placeholderImage
                     }
+                    .id(imageUrl)
                 }
             }
         }

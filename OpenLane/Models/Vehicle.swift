@@ -143,7 +143,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         self.startingBid = startingBid
         self.reservePrice = reservePrice
         self.buyNowPrice = buyNowPrice
-        self.images = images
+        self.images = Self.normalizeImageURLs(images)
         self.sellingDealership = sellingDealership
         self.lot = lot
         self.currentBid = currentBid
@@ -192,7 +192,8 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         self.startingBid = try container.decode(Int.self, forKey: .startingBid)
         self.reservePrice = try container.decodeIfPresent(Int.self, forKey: .reservePrice)
         self.buyNowPrice = try container.decodeIfPresent(Int.self, forKey: .buyNowPrice)
-        self.images = try container.decode([String].self, forKey: .images)
+        let decodedImages = try container.decode([String].self, forKey: .images)
+        self.images = Self.normalizeImageURLs(decodedImages)
         self.sellingDealership = try container.decode(String.self, forKey: .sellingDealership)
         self.lot = try container.decode(String.self, forKey: .lot)
         self.currentBid = try container.decodeIfPresent(Int.self, forKey: .currentBid)
@@ -239,6 +240,21 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         try container.encode(lot, forKey: .lot)
         try container.encode(currentBid, forKey: .currentBid)
         try container.encode(bidCount, forKey: .bidCount)
+    }
+
+    private static func normalizeImageURLs(_ urls: [String]) -> [String] {
+        urls.map { urlString in
+            if urlString.contains("placehold.co") && !urlString.contains(".png") && !urlString.contains(".jpg") && !urlString.contains("/png") {
+                if let queryIndex = urlString.firstIndex(of: "?") {
+                    var modified = urlString
+                    modified.insert(contentsOf: ".png", at: queryIndex)
+                    return modified
+                } else {
+                    return urlString + ".png"
+                }
+            }
+            return urlString
+        }
     }
 
     // MARK: - UI Helpers
@@ -291,7 +307,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
     /// `nil` means: don't surface anything. We hide "not met" on auctions that
     /// haven't received a bid yet, to avoid discouraging noise before bidding
     /// has even started.
-    public var reserveState: ReserveState? {
+    public nonisolated var reserveState: ReserveState? {
         reserveState(at: Date())
     }
 
@@ -307,7 +323,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         return bidCount > 0 ? .notMet : nil
     }
 
-    public var reserveStatusText: String {
+    public nonisolated var reserveStatusText: String {
         reserveStatusText(at: Date())
     }
 
@@ -332,7 +348,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
     /// Buy Now is offered before and during the auction (pre-sale and live), as
     /// long as the auction hasn't closed and the price hasn't already climbed
     /// past the Buy Now price.
-    public var isBuyNowAvailable: Bool {
+    public nonisolated var isBuyNowAvailable: Bool {
         isBuyNowAvailable(at: Date())
     }
 
@@ -372,7 +388,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         static let timeScale = 0.5
     }
 
-    public var auctionStatus: AuctionStatus {
+    public nonisolated var auctionStatus: AuctionStatus {
         auctionStatus(at: Date())
     }
 

@@ -38,14 +38,14 @@ public actor MockVehicleService: VehicleServiceProtocol {
     private var continuations: [UUID: AsyncStream<Vehicle>.Continuation] = [:]
 
     public nonisolated var vehicleUpdates: AsyncStream<Vehicle> {
-        AsyncStream { continuation in
+        AsyncStream { [weak self] continuation in
             let id = UUID()
-            Task {
-                await addContinuation(continuation, for: id)
+            Task { [weak self] in
+                await self?.addContinuation(continuation, for: id)
             }
-            continuation.onTermination = { [id] _ in
-                Task {
-                    await MockVehicleService.shared.removeContinuation(for: id)
+            continuation.onTermination = { [id, weak self] _ in
+                Task { [weak self] in
+                    await self?.removeContinuation(for: id)
                 }
             }
         }

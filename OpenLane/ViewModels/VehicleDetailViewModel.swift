@@ -13,6 +13,7 @@ import Observation
 public final class VehicleDetailViewModel {
     private let service: VehicleServiceProtocol
     private let activity: any BidActivityStoring
+    nonisolated private let updateObserver: TaskReference = TaskReference()
 
     public var vehicle: Vehicle
     public var bidAmountText: String = ""
@@ -26,17 +27,21 @@ public final class VehicleDetailViewModel {
         self.service = service
         // Suggest a starting default bid one increment above the current price.
         self.bidAmountText = String(vehicle.effectivePrice + AuctionRules.minimumBidIncrement)
-        setupUpdateObserver()
-    }
-
-    private func setupUpdateObserver() {
-        Task { [weak self] in
-            for await updatedVehicle in service.vehicleUpdates {
-                if updatedVehicle.id == self?.vehicle.id {
-                    self?.vehicle = updatedVehicle
+        
+        let task = Task { [weak self] in
+            let stream = service.vehicleUpdates
+            for await updatedVehicle in stream {
+                guard let self = self else { break }
+                if updatedVehicle.id == self.vehicle.id {
+                    self.vehicle = updatedVehicle
                 }
             }
         }
+        self.updateObserver.set(task)
+    }
+
+    deinit {
+        updateObserver.cancel()
     }
 
     // MARK: - Derived UI State
