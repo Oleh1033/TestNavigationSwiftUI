@@ -12,6 +12,7 @@ import Observation
 @MainActor
 public final class VehicleDetailViewModel {
     private let service: VehicleServiceProtocol
+    private let activity: BidActivityStore
 
     public var vehicle: Vehicle
     public var bidAmountText: String = ""
@@ -19,8 +20,9 @@ public final class VehicleDetailViewModel {
     public var bidErrorMessage: String? = nil
     public var showSuccessMessage: Bool = false
 
-    public init(vehicle: Vehicle, service: VehicleServiceProtocol? = nil) {
+    public init(vehicle: Vehicle, activity: BidActivityStore, service: VehicleServiceProtocol? = nil) {
         self.vehicle = vehicle
+        self.activity = activity
         self.service = service ?? MockVehicleService.shared
         // Suggest a starting default bid one increment above the current price.
         self.bidAmountText = String(vehicle.effectivePrice + AuctionRules.minimumBidIncrement)
@@ -66,6 +68,9 @@ public final class VehicleDetailViewModel {
             let updatedVehicle = try await service.buyNow(vehicleId: vehicle.id)
             self.vehicle = updatedVehicle
             self.showSuccessMessage = true
+            // Record my activity alongside the service call, where it belongs.
+            activity.recordPurchase(vehicleId: updatedVehicle.id,
+                                    amount: updatedVehicle.currentBid ?? 0)
             return true
         } catch {
             self.bidErrorMessage = error.localizedDescription
@@ -91,6 +96,9 @@ public final class VehicleDetailViewModel {
             self.vehicle = updatedVehicle
             self.showSuccessMessage = true
             self.bidAmountText = String(amount + AuctionRules.minimumBidIncrement) // suggestion for next bid
+            // Record my activity alongside the service call, where it belongs.
+            activity.recordBid(vehicleId: updatedVehicle.id,
+                               amount: updatedVehicle.currentBid ?? amount)
             return true
         } catch {
             self.bidErrorMessage = error.localizedDescription

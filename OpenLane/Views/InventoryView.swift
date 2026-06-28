@@ -241,7 +241,7 @@ struct InventoryView: View {
                     // NavigationLink so tapping it toggles the watchlist instead
                     // of pushing the detail screen.
                     ZStack(alignment: .topTrailing) {
-                        NavigationLink(destination: VehicleDetailView(vehicle: vehicle, onBidSuccess: { updatedVehicle in
+                        NavigationLink(destination: VehicleDetailView(vehicle: vehicle, activity: activity, onBidSuccess: { updatedVehicle in
                             // Reactive state update: updates the VM's array directly!
                             viewModel.updateVehicle(updatedVehicle)
                         })) {

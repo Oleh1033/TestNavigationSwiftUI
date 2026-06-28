@@ -11,11 +11,12 @@ struct VehicleDetailView: View {
     @State private var viewModel: VehicleDetailViewModel
     let onBidSuccess: (Vehicle) -> Void
     @State private var showBidSheet = false
-    @Environment(BidActivityStore.self) private var activity
+    private let activity: BidActivityStore
 
-    init(vehicle: Vehicle, onBidSuccess: @escaping (Vehicle) -> Void) {
+    init(vehicle: Vehicle, activity: BidActivityStore, onBidSuccess: @escaping (Vehicle) -> Void) {
         self.onBidSuccess = onBidSuccess
-        self._viewModel = State(wrappedValue: VehicleDetailViewModel(vehicle: vehicle))
+        self.activity = activity
+        self._viewModel = State(wrappedValue: VehicleDetailViewModel(vehicle: vehicle, activity: activity))
     }
 
     var body: some View {
@@ -67,7 +68,6 @@ struct VehicleDetailView: View {
         }
         .sheet(isPresented: $showBidSheet) {
             BidSheetView(viewModel: viewModel, onBidSuccess: onBidSuccess)
-                .environment(activity)
         }
     }
 
@@ -518,7 +518,7 @@ struct VehicleDetailView: View {
             lot: "A-0001",
             currentBid: 21000,
             bidCount: 11
-        ), onBidSuccess: { _ in })
+        ), activity: BidActivityStore(), onBidSuccess: { _ in })
     }
     .environment(BidActivityStore())
 }
