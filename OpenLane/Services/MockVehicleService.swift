@@ -35,6 +35,35 @@ public actor MockVehicleService: VehicleServiceProtocol {
     
     private var vehicles: [Vehicle] = []
     private var isInitialized = false
+    private var continuations: [UUID: AsyncStream<Vehicle>.Continuation] = [:]
+
+    public nonisolated var vehicleUpdates: AsyncStream<Vehicle> {
+        AsyncStream { continuation in
+            let id = UUID()
+            Task {
+                await addContinuation(continuation, for: id)
+            }
+            continuation.onTermination = { [id] _ in
+                Task {
+                    await MockVehicleService.shared.removeContinuation(for: id)
+                }
+            }
+        }
+    }
+
+    private func addContinuation(_ continuation: AsyncStream<Vehicle>.Continuation, for id: UUID) {
+        continuations[id] = continuation
+    }
+
+    private func removeContinuation(for id: UUID) {
+        continuations.removeValue(forKey: id)
+    }
+
+    private func broadcastUpdate(_ vehicle: Vehicle) {
+        for continuation in continuations.values {
+            continuation.yield(vehicle)
+        }
+    }
 
     /// `auction_start` is a local timestamp without a timezone (e.g. "2026-04-05T19:00:00").
     /// Parse it in UTC so scheduling is deterministic regardless of device locale.
@@ -87,6 +116,7 @@ public actor MockVehicleService: VehicleServiceProtocol {
         updatedVehicle.bidCount += 1
         
         vehicles[index] = updatedVehicle
+        broadcastUpdate(updatedVehicle)
         return updatedVehicle
     }
 
@@ -113,6 +143,7 @@ public actor MockVehicleService: VehicleServiceProtocol {
         updatedVehicle.bidCount += 1
 
         vehicles[index] = updatedVehicle
+        broadcastUpdate(updatedVehicle)
         return updatedVehicle
     }
 

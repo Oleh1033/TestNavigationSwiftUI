@@ -9,11 +9,9 @@ import SwiftUI
 
 struct VehicleDetailView: View {
     @State private var viewModel: VehicleDetailViewModel
-    let onBidSuccess: (Vehicle) -> Void
     @State private var showBidSheet = false
 
-    init(viewModel: VehicleDetailViewModel, onBidSuccess: @escaping (Vehicle) -> Void) {
-        self.onBidSuccess = onBidSuccess
+    init(viewModel: VehicleDetailViewModel) {
         self._viewModel = State(wrappedValue: viewModel)
     }
 
@@ -67,7 +65,7 @@ struct VehicleDetailView: View {
             }
         }
         .sheet(isPresented: $showBidSheet) {
-            BidSheetView(viewModel: viewModel, onBidSuccess: onBidSuccess)
+            BidSheetView(viewModel: viewModel)
         }
     }
 
@@ -486,38 +484,38 @@ struct VehicleDetailView: View {
     }
 }
 
-#Preview {
-    NavigationStack {
-        VehicleDetailView(viewModel: VehicleDetailViewModel(vehicle: Vehicle(
-            id: UUID(),
-            vin: "CG2UAF4T8LRBBVWJY",
-            year: 2025,
-            make: "Mazda",
-            model: "CX-5",
-            trim: "Turbo",
-            bodyStyle: "SUV",
-            exteriorColor: "Blue",
-            interiorColor: "Light Grey",
-            engine: "2.5L I4",
-            transmission: "automatic",
-            drivetrain: "FWD",
-            odometerKm: 24534,
-            fuelType: "gasoline",
-            conditionGrade: 4.0,
-            conditionReport: "Very clean vehicle inside and out.",
-            damageNotes: ["Minor cosmetic scratches"],
-            titleStatus: "clean",
-            province: "Ontario",
-            city: "Mississauga",
-            auctionStart: Date(),
-            startingBid: 20500,
-            reservePrice: 29000,
-            buyNowPrice: 34000,
-            images: ["https://placehold.co/800x600/1a1a2e/eaeaea?text=2025+Mazda+CX-5+Photo+1"],
-            sellingDealership: "Highway 7 Auto Sales",
-            lot: "A-0001",
-            currentBid: 21000,
-            bidCount: 11
-        ), activity: BidActivityStore()), onBidSuccess: { _ in })
-    }
-}
+//#Preview {
+//    NavigationStack {
+//        VehicleDetailView(viewModel: VehicleDetailViewModel(vehicle: Vehicle(
+//            id: UUID(),
+//            vin: "CG2UAF4T8LRBBVWJY",
+//            year: 2025,
+//            make: "Mazda",
+//            model: "CX-5",
+//            trim: "Turbo",
+//            bodyStyle: "SUV",
+//            exteriorColor: "Blue",
+//            interiorColor: "Light Grey",
+//            engine: "2.5L I4",
+//            transmission: "automatic",
+//            drivetrain: "FWD",
+//            odometerKm: 24534,
+//            fuelType: "gasoline",
+//            conditionGrade: 4.0,
+//            conditionReport: "Very clean vehicle inside and out.",
+//            damageNotes: ["Minor cosmetic scratches"],
+//            titleStatus: "clean",
+//            province: "Ontario",
+//            city: "Mississauga",
+//            auctionStart: Date(),
+//            startingBid: 20500,
+//            reservePrice: 29000,
+//            buyNowPrice: 34000,
+//            images: ["https://placehold.co/800x600/1a1a2e/eaeaea?text=2025+Mazda+CX-5+Photo+1"],
+//            sellingDealership: "Highway 7 Auto Sales",
+//            lot: "A-0001",
+//            currentBid: 21000,
+//            bidCount: 11
+//        ), activity: BidActivityStore()), onBidSuccess: { _ in })
+//    }
+//}

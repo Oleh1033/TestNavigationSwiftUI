@@ -9,7 +9,6 @@ import SwiftUI
 
 struct BidSheetView: View {
     @Bindable var viewModel: VehicleDetailViewModel
-    let onBidSuccess: (Vehicle) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -248,7 +247,6 @@ struct BidSheetView: View {
 
     private func handleSuccess() async {
         triggerNotificationHaptic(type: .success)
-        onBidSuccess(viewModel.vehicle)
         // Briefly show the success state, then dismiss. Cancellation-aware:
         // if the sheet is torn down first, the sleep simply returns.
         try? await Task.sleep(for: .seconds(1.8))

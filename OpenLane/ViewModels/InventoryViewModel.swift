@@ -32,9 +32,18 @@ public final class InventoryViewModel {
     public var isLoading: Bool = false
     public var errorMessage: String? = nil
 
-    public init(activity: any BidActivityStoring, service: VehicleServiceProtocol? = nil) {
+    public init(activity: any BidActivityStoring, service: VehicleServiceProtocol) {
         self.activity = activity
-        self.service = service ?? MockVehicleService.shared
+        self.service = service
+        setupUpdateObserver()
+    }
+
+    private func setupUpdateObserver() {
+        Task { [weak self] in
+            for await updatedVehicle in service.vehicleUpdates {
+                self?.updateVehicle(updatedVehicle)
+            }
+        }
     }
 
     /// Builds the detail view model for a lot, injecting the same service and

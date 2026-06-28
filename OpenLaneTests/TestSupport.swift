@@ -22,11 +22,28 @@ actor FakeVehicleService: VehicleServiceProtocol {
     var bidOutcome: Result<Vehicle, VehicleServiceError>
     private(set) var placeBidCalls = 0
     private(set) var buyNowCalls = 0
+    private var updateStreamContinuation: AsyncStream<Vehicle>.Continuation?
 
     init(fetch: FetchOutcome = .success([]),
          bid: Result<Vehicle, VehicleServiceError> = .failure(.vehicleNotFound)) {
         self.fetchOutcome = fetch
         self.bidOutcome = bid
+    }
+
+    nonisolated var vehicleUpdates: AsyncStream<Vehicle> {
+        AsyncStream { continuation in
+            Task {
+                await setContinuation(continuation)
+            }
+        }
+    }
+
+    private func setContinuation(_ continuation: AsyncStream<Vehicle>.Continuation) {
+        self.updateStreamContinuation = continuation
+    }
+
+    private func broadcastUpdate(_ vehicle: Vehicle) {
+        updateStreamContinuation?.yield(vehicle)
     }
 
     func fetchVehicles() async throws -> [Vehicle] {
@@ -39,22 +56,27 @@ actor FakeVehicleService: VehicleServiceProtocol {
 
     func placeBid(vehicleId: UUID, amount: Int) async throws -> Vehicle {
         placeBidCalls += 1
-        return try bidOutcome.get()
+        let updated = try bidOutcome.get()
+        broadcastUpdate(updated)
+        return updated
     }
 
     func buyNow(vehicleId: UUID) async throws -> Vehicle {
         buyNowCalls += 1
-        return try bidOutcome.get()
+        let updated = try bidOutcome.get()
+        broadcastUpdate(updated)
+        return updated
     }
 }
 
 /// Auction-start values that map deterministically to a status after the
 /// model's "normalize relative to now" transform.
 enum TestDates {
-    /// Far in the past → always `closed`.
-    static let closed = Date(timeIntervalSince1970: 1_400_000_000) // 2014
-    /// Far in the future → always `upcoming`.
-    static let upcoming = Date().addingTimeInterval(400 * 86_400)
+    static let testAnchor = Date(timeIntervalSince1970: 1_800_000_000)
+    /// Far in the past relative to anchor.
+    static let closed = testAnchor.addingTimeInterval(-400 * 86_400)
+    /// Far in the future relative to anchor.
+    static let upcoming = testAnchor.addingTimeInterval(400 * 86_400)
 }
 
 extension Vehicle {

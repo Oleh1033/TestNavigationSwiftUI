@@ -13,4 +13,7 @@ public protocol VehicleServiceProtocol: Sendable {
     /// Purchases the vehicle outright at its Buy Now price. Unlike bidding,
     /// this is allowed before the auction goes live (pre-sale purchase).
     func buyNow(vehicleId: UUID) async throws -> Vehicle
+    
+    /// A reactive stream of vehicle state updates (e.g. bids, purchases).
+    var vehicleUpdates: AsyncStream<Vehicle> { get }
 }

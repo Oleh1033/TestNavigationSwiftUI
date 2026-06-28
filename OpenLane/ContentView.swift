@@ -14,7 +14,7 @@ struct ContentView: View {
     @State private var viewModel: InventoryViewModel
 
     init() {
-        _viewModel = State(wrappedValue: InventoryViewModel(activity: BidActivityStore()))
+        _viewModel = State(wrappedValue: InventoryViewModel(activity: BidActivityStore(), service: MockVehicleService.shared))
     }
 
     var body: some View {

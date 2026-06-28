@@ -20,12 +20,23 @@ public final class VehicleDetailViewModel {
     public var bidErrorMessage: String? = nil
     public var showSuccessMessage: Bool = false
 
-    public init(vehicle: Vehicle, activity: any BidActivityStoring, service: VehicleServiceProtocol? = nil) {
+    public init(vehicle: Vehicle, activity: any BidActivityStoring, service: VehicleServiceProtocol) {
         self.vehicle = vehicle
         self.activity = activity
-        self.service = service ?? MockVehicleService.shared
+        self.service = service
         // Suggest a starting default bid one increment above the current price.
         self.bidAmountText = String(vehicle.effectivePrice + AuctionRules.minimumBidIncrement)
+        setupUpdateObserver()
+    }
+
+    private func setupUpdateObserver() {
+        Task { [weak self] in
+            for await updatedVehicle in service.vehicleUpdates {
+                if updatedVehicle.id == self?.vehicle.id {
+                    self?.vehicle = updatedVehicle
+                }
+            }
+        }
     }
 
     // MARK: - Derived UI State

@@ -71,7 +71,8 @@ import Testing
 
     @Test func incrementBid_addsToCurrentText() {
         let vm = VehicleDetailViewModel(vehicle: .make(startingBid: 10_000),
-                                        activity: BidActivityStore())
+                                        activity: BidActivityStore(),
+                                        service: FakeVehicleService())
         vm.bidAmountText = "10000"
         vm.incrementBid(by: 500)
         #expect(vm.bidAmountText == "10500")
