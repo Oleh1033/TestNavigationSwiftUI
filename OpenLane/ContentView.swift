@@ -7,9 +7,18 @@
 
 import SwiftUI
 
+/// Composition root: builds the session store and the inventory view model,
+/// then injects them down. Holding them in `@State` keeps them alive for the
+/// whole session.
 struct ContentView: View {
+    @State private var viewModel: InventoryViewModel
+
+    init() {
+        _viewModel = State(wrappedValue: InventoryViewModel(activity: BidActivityStore()))
+    }
+
     var body: some View {
-        InventoryView()
+        InventoryView(viewModel: viewModel)
     }
 }
 

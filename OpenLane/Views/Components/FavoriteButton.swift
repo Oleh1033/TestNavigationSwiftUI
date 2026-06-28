@@ -7,21 +7,18 @@
 
 import SwiftUI
 
-/// Heart toggle for the watchlist. Used both overlaid on inventory cards and in
-/// the detail toolbar.
+/// Presentational heart toggle. Holds no state and knows nothing about the
+/// activity store — the owning screen's view model supplies `isFavorite` and
+/// handles the `action`.
 struct FavoriteButton: View {
-    let id: UUID
+    let isFavorite: Bool
     /// `true` for the card overlay (renders on top of the photo with a material
     /// backing); `false` for a plain toolbar/inline placement.
     var overlay: Bool = false
-
-    @Environment(BidActivityStore.self) private var activity
+    let action: () -> Void
 
     var body: some View {
-        Button {
-            activity.toggleFavorite(id)
-        } label: {
-            let isFavorite = activity.isFavorite(id)
+        Button(action: action) {
             Image(systemName: isFavorite ? "heart.fill" : "heart")
                 .font(.system(size: overlay ? 16 : 18, weight: .semibold))
                 .foregroundStyle(isFavorite ? .red : (overlay ? .white : .primary))
@@ -33,6 +30,6 @@ struct FavoriteButton: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(activity.isFavorite(id) ? "Remove from saved" : "Save vehicle")
+        .accessibilityLabel(isFavorite ? "Remove from saved" : "Save vehicle")
     }
 }

@@ -20,6 +20,7 @@ public final class InventoryViewModel {
     }
 
     private let service: VehicleServiceProtocol
+    private let activity: any BidActivityStoring
 
     public var vehicles: [Vehicle] = []
     public var searchText: String = ""
@@ -27,11 +28,39 @@ public final class InventoryViewModel {
     public var selectedBodyStyleFilter: String? = nil
     public var selectedStatusFilter: AuctionStatus? = nil
     public var sortOption: SortOption = .endingSoonest
+    public var showSavedOnly: Bool = false
     public var isLoading: Bool = false
     public var errorMessage: String? = nil
 
-    public init(service: VehicleServiceProtocol? = nil) {
+    public init(activity: any BidActivityStoring, service: VehicleServiceProtocol? = nil) {
+        self.activity = activity
         self.service = service ?? MockVehicleService.shared
+    }
+
+    /// Builds the detail view model for a lot, injecting the same service and
+    /// activity store this list uses — so the view never has to touch them.
+    public func makeDetailViewModel(for vehicle: Vehicle) -> VehicleDetailViewModel {
+        VehicleDetailViewModel(vehicle: vehicle, activity: activity, service: service)
+    }
+
+    // MARK: - Activity (favorites / my-bid state)
+    // Views go through these instead of touching the store directly, so when
+    // favoriting later needs a network call it becomes a localized change here.
+
+    public func isFavorite(_ id: UUID) -> Bool {
+        activity.isFavorite(id)
+    }
+
+    public func toggleFavorite(_ id: UUID) {
+        activity.toggleFavorite(id)
+    }
+
+    public var favoritesCount: Int {
+        activity.favoritesCount
+    }
+
+    public func participation(for vehicle: Vehicle) -> BidParticipation? {
+        activity.participation(for: vehicle)
     }
 
     // MARK: - Actions
@@ -84,9 +113,30 @@ public final class InventoryViewModel {
                 guard vehicle.auctionStatus == selectedStatus else { return false }
             }
 
+            // Saved / watchlist filter
+            if showSavedOnly {
+                guard activity.isFavorite(vehicle.id) else { return false }
+            }
+
             return true
         }
         .sorted(by: isOrderedBefore)
+    }
+
+    public var filtersAreActive: Bool {
+        selectedMakeFilter != nil ||
+        selectedBodyStyleFilter != nil ||
+        selectedStatusFilter != nil ||
+        showSavedOnly ||
+        !searchText.isEmpty
+    }
+
+    public func clearFilters() {
+        selectedMakeFilter = nil
+        selectedBodyStyleFilter = nil
+        selectedStatusFilter = nil
+        showSavedOnly = false
+        searchText = ""
     }
 
     /// Sort comparator. "Ending soonest" groups live lots first (nearest end),

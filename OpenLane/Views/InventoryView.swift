@@ -8,17 +8,7 @@
 import SwiftUI
 
 struct InventoryView: View {
-    @State private var viewModel = InventoryViewModel()
-    @State private var activity = BidActivityStore()
-    @State private var showFiltersSheet = false
-    @State private var showSavedOnly = false
-
-    /// Vehicles after VM filtering, then the view-level "Saved" toggle (favorites
-    /// live in the session store, not the inventory VM).
-    private var displayedVehicles: [Vehicle] {
-        let base = viewModel.filteredVehicles
-        return showSavedOnly ? base.filter { activity.isFavorite($0.id) } : base
-    }
+    @Bindable var viewModel: InventoryViewModel
 
     var body: some View {
         NavigationStack {
@@ -39,7 +29,7 @@ struct InventoryView: View {
                         loadingView
                     } else if let errorMessage = viewModel.errorMessage, viewModel.vehicles.isEmpty {
                         errorView(message: errorMessage)
-                    } else if displayedVehicles.isEmpty {
+                    } else if viewModel.filteredVehicles.isEmpty {
                         emptyStateView
                     } else {
                         inventoryScrollView
@@ -53,7 +43,6 @@ struct InventoryView: View {
                 await viewModel.loadVehicles()
             }
         }
-        .environment(activity)
     }
 
     // MARK: - Loading View
@@ -103,9 +92,9 @@ struct InventoryView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             
-            if filtersAreActive {
+            if viewModel.filtersAreActive {
                 Button("Clear Filters") {
-                    clearFilters()
+                    viewModel.clearFilters()
                 }
                 .buttonStyle(.bordered)
             }
@@ -156,27 +145,27 @@ struct InventoryView: View {
                 }
 
                 // Saved / Watchlist toggle
-                Button(action: { showSavedOnly.toggle() }) {
+                Button(action: { viewModel.showSavedOnly.toggle() }) {
                     HStack(spacing: 4) {
-                        Image(systemName: showSavedOnly ? "heart.fill" : "heart")
-                        Text(activity.favoritesCount > 0 ? "Saved (\(activity.favoritesCount))" : "Saved")
+                        Image(systemName: viewModel.showSavedOnly ? "heart.fill" : "heart")
+                        Text(viewModel.favoritesCount > 0 ? "Saved (\(viewModel.favoritesCount))" : "Saved")
                     }
                     .font(.caption)
                     .fontWeight(.semibold)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(showSavedOnly ? Color.red : Color(uiColor: .tertiarySystemGroupedBackground))
-                    .foregroundStyle(showSavedOnly ? .white : .primary)
+                    .background(viewModel.showSavedOnly ? Color.red : Color(uiColor: .tertiarySystemGroupedBackground))
+                    .foregroundStyle(viewModel.showSavedOnly ? .white : .primary)
                     .clipShape(Capsule())
                     .overlay(
                         Capsule()
-                            .stroke(showSavedOnly ? Color.red : Color(uiColor: .separator), lineWidth: 0.5)
+                            .stroke(viewModel.showSavedOnly ? Color.red : Color(uiColor: .separator), lineWidth: 0.5)
                     )
                 }
 
                 // Clear Filters indicator
-                if filtersAreActive {
-                    Button(action: { clearFilters() }) {
+                if viewModel.filtersAreActive {
+                    Button(action: { viewModel.clearFilters() }) {
                         HStack(spacing: 4) {
                             Text("Clear")
                             Image(systemName: "xmark.circle.fill")
@@ -214,44 +203,30 @@ struct InventoryView: View {
         )
     }
 
-    private var filtersAreActive: Bool {
-        viewModel.selectedMakeFilter != nil ||
-        viewModel.selectedBodyStyleFilter != nil ||
-        viewModel.selectedStatusFilter != nil ||
-        showSavedOnly ||
-        !viewModel.searchText.isEmpty
-    }
-
-    private func clearFilters() {
-        viewModel.selectedMakeFilter = nil
-        viewModel.selectedBodyStyleFilter = nil
-        viewModel.selectedStatusFilter = nil
-        showSavedOnly = false
-        viewModel.searchText = ""
-    }
-
     // MARK: - Scroll View List
     private var inventoryScrollView: some View {
         ScrollView {
             resultsSortBar
 
             LazyVStack(spacing: 16) {
-                ForEach(displayedVehicles) { vehicle in
+                ForEach(viewModel.filteredVehicles) { vehicle in
                     // The heart is overlaid on top of (and outside) the
                     // NavigationLink so tapping it toggles the watchlist instead
                     // of pushing the detail screen.
                     ZStack(alignment: .topTrailing) {
-                        NavigationLink(destination: VehicleDetailView(vehicle: vehicle, activity: activity, onBidSuccess: { updatedVehicle in
+                        NavigationLink(destination: VehicleDetailView(viewModel: viewModel.makeDetailViewModel(for: vehicle), onBidSuccess: { updatedVehicle in
                             // Reactive state update: updates the VM's array directly!
                             viewModel.updateVehicle(updatedVehicle)
                         })) {
-                            VehicleCard(vehicle: vehicle)
+                            VehicleCard(vehicle: vehicle, participation: viewModel.participation(for: vehicle))
                                 .contentShape(Rectangle()) // makes entire card area tappable
                         }
                         .buttonStyle(PlainButtonStyle()) // disables standard NavigationLink blue text/fade styling
 
-                        FavoriteButton(id: vehicle.id, overlay: true)
-                            .padding(10)
+                        FavoriteButton(isFavorite: viewModel.isFavorite(vehicle.id), overlay: true) {
+                            viewModel.toggleFavorite(vehicle.id)
+                        }
+                        .padding(10)
                     }
                 }
             }
@@ -266,7 +241,7 @@ struct InventoryView: View {
     // MARK: - Results / Sort Bar
     private var resultsSortBar: some View {
         HStack {
-            Text("Showing \(displayedVehicles.count) vehicles")
+            Text("Showing \(viewModel.filteredVehicles.count) vehicles")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -299,5 +274,5 @@ struct InventoryView: View {
 }
 
 #Preview {
-    InventoryView()
+    InventoryView(viewModel: InventoryViewModel(activity: BidActivityStore()))
 }

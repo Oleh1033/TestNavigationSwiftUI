@@ -18,13 +18,7 @@ import Observation
 /// a real (or simulated) market exists.
 @Observable
 @MainActor
-public final class BidActivityStore {
-    public enum Participation: Equatable {
-        case highBid(Int)   // my bid is currently the top bid
-        case outbid(Int)    // someone bid higher than my bid
-        case purchased      // I bought the vehicle outright (Buy Now)
-    }
-
+public final class BidActivityStore: BidActivityStoring {
     public private(set) var myBids: [UUID: Int] = [:]
     public private(set) var purchased: Set<UUID> = []
     public private(set) var favorites: Set<UUID> = []
@@ -43,7 +37,7 @@ public final class BidActivityStore {
     }
 
     /// Buyer-facing status for a lot, or `nil` if the user hasn't engaged with it.
-    public func participation(for vehicle: Vehicle) -> Participation? {
+    public func participation(for vehicle: Vehicle) -> BidParticipation? {
         if purchased.contains(vehicle.id) { return .purchased }
         guard let mine = myBids[vehicle.id] else { return nil }
         let market = vehicle.currentBid ?? vehicle.startingBid

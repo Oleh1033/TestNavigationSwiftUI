@@ -11,7 +11,7 @@ import SwiftUI
 /// purchased). Renders as a colored icon + label to match the app's other
 /// status labels.
 struct BidActivityBadge: View {
-    let participation: BidActivityStore.Participation
+    let participation: BidParticipation
     var compact: Bool = false
 
     var body: some View {

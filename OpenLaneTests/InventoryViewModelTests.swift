@@ -5,6 +5,7 @@
 //  Loading, filtering and sorting of the inventory list.
 //
 
+import Foundation
 import Testing
 @testable import OpenLane
 
@@ -12,7 +13,7 @@ import Testing
 @Suite struct InventoryViewModelTests {
     @Test func loadVehicles_success_populatesAndClearsLoading() async {
         let fake = FakeVehicleService(fetch: .success([.make(make: "Mazda"), .make(make: "Honda")]))
-        let vm = InventoryViewModel(service: fake)
+        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
 
         await vm.loadVehicles()
 
@@ -23,7 +24,7 @@ import Testing
 
     @Test func loadVehicles_failure_setsErrorMessage() async {
         let fake = FakeVehicleService(fetch: .failure(.jsonFileNotFound))
-        let vm = InventoryViewModel(service: fake)
+        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
 
         await vm.loadVehicles()
 
@@ -33,7 +34,7 @@ import Testing
 
     @Test func loadVehicles_cancellation_isIgnored() async {
         let fake = FakeVehicleService(fetch: .cancelled)
-        let vm = InventoryViewModel(service: fake)
+        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
 
         await vm.loadVehicles()
 
@@ -43,7 +44,7 @@ import Testing
 
     @Test func search_filtersByMake() async {
         let fake = FakeVehicleService(fetch: .success([.make(make: "Mazda"), .make(make: "Honda")]))
-        let vm = InventoryViewModel(service: fake)
+        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
         await vm.loadVehicles()
 
         vm.searchText = "honda"
@@ -57,7 +58,7 @@ import Testing
             .make(auctionStart: TestDates.upcoming),
             .make(auctionStart: TestDates.closed)
         ]))
-        let vm = InventoryViewModel(service: fake)
+        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
         await vm.loadVehicles()
 
         vm.selectedStatusFilter = .closed
@@ -72,11 +73,22 @@ import Testing
             .make(startingBid: 1_000),
             .make(startingBid: 3_000)
         ]))
-        let vm = InventoryViewModel(service: fake)
+        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
         await vm.loadVehicles()
 
         vm.sortOption = .lowestPrice
 
         #expect(vm.filteredVehicles.map(\.effectivePrice) == [1_000, 3_000, 5_000])
+    }
+
+    @Test func toggleFavorite_throughViewModel_updatesState() {
+        let vm = InventoryViewModel(activity: BidActivityStore(), service: FakeVehicleService())
+        let id = UUID()
+        #expect(vm.isFavorite(id) == false)
+
+        vm.toggleFavorite(id)
+
+        #expect(vm.isFavorite(id) == true)
+        #expect(vm.favoritesCount == 1)
     }
 }

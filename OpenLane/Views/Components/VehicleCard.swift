@@ -9,8 +9,8 @@ import SwiftUI
 
 struct VehicleCard: View {
     let vehicle: Vehicle
-
-    @Environment(BidActivityStore.self) private var activity
+    /// The user's standing on this lot, supplied by the owning screen's view model.
+    var participation: BidParticipation? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -122,7 +122,7 @@ struct VehicleCard: View {
                             .foregroundStyle(.secondary)
 
                         // My standing on this lot (high bid / purchased), if any.
-                        if let participation = activity.participation(for: vehicle) {
+                        if let participation {
                             BidActivityBadge(participation: participation, compact: true)
                                 .lineLimit(1)
                         }
@@ -249,5 +249,4 @@ struct VehicleCard: View {
         .padding()
         .background(Color(uiColor: .systemGroupedBackground))
     }
-    .environment(BidActivityStore())
 }

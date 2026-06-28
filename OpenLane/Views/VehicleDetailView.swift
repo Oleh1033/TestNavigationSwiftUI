@@ -11,12 +11,10 @@ struct VehicleDetailView: View {
     @State private var viewModel: VehicleDetailViewModel
     let onBidSuccess: (Vehicle) -> Void
     @State private var showBidSheet = false
-    private let activity: BidActivityStore
 
-    init(vehicle: Vehicle, activity: BidActivityStore, onBidSuccess: @escaping (Vehicle) -> Void) {
+    init(viewModel: VehicleDetailViewModel, onBidSuccess: @escaping (Vehicle) -> Void) {
         self.onBidSuccess = onBidSuccess
-        self.activity = activity
-        self._viewModel = State(wrappedValue: VehicleDetailViewModel(vehicle: vehicle, activity: activity))
+        self._viewModel = State(wrappedValue: viewModel)
     }
 
     var body: some View {
@@ -63,7 +61,9 @@ struct VehicleDetailView: View {
         .toolbarRole(.editor) // Hides "Back" text in iOS 16+ for cleaner title
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                FavoriteButton(id: viewModel.vehicle.id)
+                FavoriteButton(isFavorite: viewModel.isFavorite) {
+                    viewModel.toggleFavorite()
+                }
             }
         }
         .sheet(isPresented: $showBidSheet) {
@@ -420,7 +420,7 @@ struct VehicleDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    if let participation = activity.participation(for: viewModel.vehicle) {
+                    if let participation = viewModel.participation {
                         BidActivityBadge(participation: participation)
                     }
 
@@ -488,7 +488,7 @@ struct VehicleDetailView: View {
 
 #Preview {
     NavigationStack {
-        VehicleDetailView(vehicle: Vehicle(
+        VehicleDetailView(viewModel: VehicleDetailViewModel(vehicle: Vehicle(
             id: UUID(),
             vin: "CG2UAF4T8LRBBVWJY",
             year: 2025,
@@ -518,7 +518,6 @@ struct VehicleDetailView: View {
             lot: "A-0001",
             currentBid: 21000,
             bidCount: 11
-        ), activity: BidActivityStore(), onBidSuccess: { _ in })
+        ), activity: BidActivityStore()), onBidSuccess: { _ in })
     }
-    .environment(BidActivityStore())
 }

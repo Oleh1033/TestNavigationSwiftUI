@@ -12,7 +12,7 @@ import Observation
 @MainActor
 public final class VehicleDetailViewModel {
     private let service: VehicleServiceProtocol
-    private let activity: BidActivityStore
+    private let activity: any BidActivityStoring
 
     public var vehicle: Vehicle
     public var bidAmountText: String = ""
@@ -20,7 +20,7 @@ public final class VehicleDetailViewModel {
     public var bidErrorMessage: String? = nil
     public var showSuccessMessage: Bool = false
 
-    public init(vehicle: Vehicle, activity: BidActivityStore, service: VehicleServiceProtocol? = nil) {
+    public init(vehicle: Vehicle, activity: any BidActivityStoring, service: VehicleServiceProtocol? = nil) {
         self.vehicle = vehicle
         self.activity = activity
         self.service = service ?? MockVehicleService.shared
@@ -33,6 +33,18 @@ public final class VehicleDetailViewModel {
     /// The lowest amount the service will accept right now.
     public var minimumBid: Int {
         vehicle.effectivePrice + AuctionRules.minimumBidIncrement
+    }
+
+    public var isFavorite: Bool {
+        activity.isFavorite(vehicle.id)
+    }
+
+    public func toggleFavorite() {
+        activity.toggleFavorite(vehicle.id)
+    }
+
+    public var participation: BidParticipation? {
+        activity.participation(for: vehicle)
     }
 
     // MARK: - Actions
