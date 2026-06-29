@@ -19,7 +19,7 @@ struct VehicleDetailView: View {
         // Detail view shows a single vehicle, so a 1-second tick is cheap.
         // .explicit would fire once at the boundary and risk missing it by milliseconds,
         // leaving the timer counting up with a stale .live status.
-        return TimelineView(.periodic(from: .now, by: 1.0)) { _ in
+        TimelineView(.periodic(from: .now, by: 1.0)) { _ in
             let date = Date()
             VStack(spacing: 0) {
                 ScrollView {

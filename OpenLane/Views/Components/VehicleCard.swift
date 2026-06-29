@@ -17,8 +17,9 @@ struct VehicleCard: View {
         // .explicit risks missing the boundary by milliseconds, leaving the timer
         // counting up with a stale .live status — same bug as VehicleDetailView.
         TimelineView(.periodic(from: .now, by: 1.0)) { _ in
-            let status = vehicle.auctionStatus(at: Date())
-            let isBuyNowAvailable = vehicle.isBuyNowAvailable(at: Date())
+            let date = Date()
+            let status = vehicle.auctionStatus(at: date)
+            let isBuyNowAvailable = vehicle.isBuyNowAvailable(at: date)
 
             VStack(alignment: .leading, spacing: 0) {
                 // MARK: - Photo Header

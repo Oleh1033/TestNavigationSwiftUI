@@ -37,7 +37,7 @@ struct InventoryView: View {
                 }
             }
             .navigationTitle("OpenLane Auctions")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $viewModel.searchText, prompt: "Search make, model, year, trim...")
             .task {
                 await viewModel.loadVehicles()

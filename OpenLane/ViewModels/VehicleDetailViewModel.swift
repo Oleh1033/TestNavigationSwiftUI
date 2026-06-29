@@ -85,23 +85,10 @@ final class VehicleDetailViewModel {
     @discardableResult
     func buyNow() async -> Bool {
         guard vehicle.buyNowPrice != nil else { return false }
-
-        isPlacingBid = true
-        bidErrorMessage = nil
-        showSuccessMessage = false
-        defer { isPlacingBid = false }
-
-        do {
-            let updatedVehicle = try await service.buyNow(vehicleId: vehicle.id)
-            self.vehicle = updatedVehicle
-            self.showSuccessMessage = true
-            // Record my activity alongside the service call, where it belongs.
-            activity.recordPurchase(vehicleId: updatedVehicle.id,
-                                    amount: updatedVehicle.currentBid ?? 0)
-            return true
-        } catch {
-            self.bidErrorMessage = error.localizedDescription
-            return false
+        return await withBidState {
+            let updated = try await service.buyNow(vehicleId: vehicle.id)
+            activity.recordPurchase(vehicleId: updated.id, amount: updated.currentBid ?? 0)
+            return updated
         }
     }
 
@@ -113,19 +100,22 @@ final class VehicleDetailViewModel {
     // MARK: - Private
 
     private func submit(amount: Int) async -> Bool {
+        await withBidState {
+            let updated = try await service.placeBid(vehicleId: vehicle.id, amount: amount)
+            self.bidAmountText = String(amount + AuctionRules.minimumBidIncrement)
+            activity.recordBid(vehicleId: updated.id, amount: updated.currentBid ?? amount)
+            return updated
+        }
+    }
+
+    private func withBidState(_ work: () async throws -> Vehicle) async -> Bool {
         isPlacingBid = true
         bidErrorMessage = nil
         showSuccessMessage = false
         defer { isPlacingBid = false }
-
         do {
-            let updatedVehicle = try await service.placeBid(vehicleId: vehicle.id, amount: amount)
-            self.vehicle = updatedVehicle
+            self.vehicle = try await work()
             self.showSuccessMessage = true
-            self.bidAmountText = String(amount + AuctionRules.minimumBidIncrement) // suggestion for next bid
-            // Record my activity alongside the service call, where it belongs.
-            activity.recordBid(vehicleId: updatedVehicle.id,
-                               amount: updatedVehicle.currentBid ?? amount)
             return true
         } catch {
             self.bidErrorMessage = error.localizedDescription

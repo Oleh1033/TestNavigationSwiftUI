@@ -15,7 +15,7 @@ struct VehicleImageCarousel: View {
             if images.isEmpty {
                 placeholder
             } else {
-                ForEach(images, id: \.self) { imageUrl in
+                ForEach(Array(images.enumerated()), id: \.offset) { _, imageUrl in
                     CachedAsyncImage(url: URL(string: imageUrl)) { image in
                         image
                             .resizable()

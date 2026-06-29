@@ -61,11 +61,6 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
         .task {
             await loadImage()
         }
-        .onAppear {
-            if let displayImage = displayImage, uiImage == nil {
-                uiImage = displayImage
-            }
-        }
     }
     
     @MainActor

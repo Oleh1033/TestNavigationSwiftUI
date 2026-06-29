@@ -25,13 +25,15 @@ final class InventoryViewModel {
 
     var vehicles: [Vehicle] = []
     var searchText: String = ""
-    var selectedMakeFilter: String? = nil
-    var selectedBodyStyleFilter: String? = nil
-    var selectedStatusFilter: AuctionStatus? = nil
+    var selectedMakeFilter: String?
+    var selectedBodyStyleFilter: String?
+    var selectedStatusFilter: AuctionStatus?
     var sortOption: SortOption = .endingSoonest
     var showSavedOnly: Bool = false
     var isLoading: Bool = false
-    var errorMessage: String? = nil
+    var errorMessage: String?
+    private(set) var availableMakes: [String] = []
+    private(set) var availableBodyStyles: [String] = []
 
     init(activity: any BidActivityStoring, service: VehicleServiceProtocol) {
         self.activity = activity
@@ -82,7 +84,10 @@ final class InventoryViewModel {
         isLoading = true
         errorMessage = nil
         do {
-            self.vehicles = try await service.fetchVehicles()
+            let loaded = try await service.fetchVehicles()
+            self.vehicles = loaded
+            self.availableMakes = Array(Set(loaded.map { $0.make })).sorted()
+            self.availableBodyStyles = Array(Set(loaded.map { $0.bodyStyle.capitalized })).sorted()
         } catch is CancellationError {
             // The task was cancelled (e.g. the view disappeared) — not a real
             // failure, so don't surface it to the user.
@@ -181,18 +186,7 @@ final class InventoryViewModel {
         }
     }
 
-    // MARK: - Metadata for Filter UI Options
-
-    var availableMakes: [String] {
-        Array(Set(vehicles.map { $0.make })).sorted()
-    }
-
-    var availableBodyStyles: [String] {
-        Array(Set(vehicles.map { $0.bodyStyle.capitalized })).sorted()
-    }
-
-    /// Update a specific vehicle in the list if its bid has changed
-    func updateVehicle(_ updatedVehicle: Vehicle) {
+    private func updateVehicle(_ updatedVehicle: Vehicle) {
         if let index = vehicles.firstIndex(where: { $0.id == updatedVehicle.id }) {
             vehicles[index] = updatedVehicle
         }
