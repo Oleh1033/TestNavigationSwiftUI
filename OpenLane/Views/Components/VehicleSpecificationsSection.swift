@@ -1,0 +1,79 @@
+//
+//  VehicleSpecificationsSection.swift
+//  OpenLane
+//
+//  Created by Antigravity on 2026-06-29.
+//
+
+import SwiftUI
+
+struct VehicleSpecificationsSection: View {
+    let vehicle: Vehicle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Specifications")
+                .font(.headline)
+                .foregroundStyle(.primary)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                specItem(label: "Engine",        value: vehicle.engine,                    icon: "engine.combustion")
+                specItem(label: "Transmission",  value: vehicle.transmission.capitalized,  icon: "gearshape")
+                specItem(label: "Drivetrain",    value: vehicle.drivetrain,                icon: "point.topleft.down.to.point.bottomright.curvepath")
+                specItem(label: "Fuel Type",     value: vehicle.fuelType.capitalized,      icon: "fuelpump")
+                specItem(label: "Title Status",  value: vehicle.titleStatus.capitalized,   icon: "doc.text")
+                specItem(label: "Exterior",      value: vehicle.exteriorColor,             icon: "paintpalette")
+                specItem(label: "Interior",      value: vehicle.interiorColor,             icon: "paintpalette.fill")
+                specItem(label: "VIN",           value: vehicle.vin,                       icon: "number")
+            }
+
+            Button {
+                UIPasteboard.general.string = vehicle.vin
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: {
+                Label("Copy VIN to Clipboard", systemImage: "doc.on.doc")
+                    .font(.caption)
+                    .foregroundStyle(.blue)
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private func specItem(label: String, value: String, icon: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 24)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+                Text(value)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+            }
+            Spacer()
+        }
+        .padding(10)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+#Preview {
+    VehicleSpecificationsSection(vehicle: Vehicle(
+        id: UUID(), vin: "1HGCM82633A123456", year: 2025, make: "Honda", model: "Accord",
+        trim: "Sport", bodyStyle: "Sedan", exteriorColor: "Pearl White", interiorColor: "Black",
+        engine: "1.5L Turbo", transmission: "automatic", drivetrain: "FWD", odometerKm: 18000,
+        fuelType: "gasoline", conditionGrade: 4.2, conditionReport: "Clean.", damageNotes: [],
+        titleStatus: "clean", province: "Ontario", city: "Toronto",
+        auctionStart: Date(), startingBid: 22000, reservePrice: nil, buyNowPrice: nil,
+        images: [], sellingDealership: "Metro Auto", lot: "B-002", currentBid: nil, bidCount: 0
+    ))
+    .padding()
+}

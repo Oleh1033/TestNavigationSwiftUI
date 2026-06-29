@@ -13,10 +13,6 @@ import SwiftUI
 struct ContentView: View {
     @State private var viewModel = InventoryViewModel(activity: BidActivityStore(), service: MockVehicleService.shared)
 
-//    init() {
-//        _viewModel = State(wrappedValue: InventoryViewModel(activity: BidActivityStore(), service: MockVehicleService.shared))
-//    }
-
     var body: some View {
         InventoryView(viewModel: viewModel)
     }

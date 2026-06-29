@@ -15,7 +15,7 @@ import Testing
         let fake = FakeVehicleService()
         let vm = VehicleDetailViewModel(vehicle: .make(startingBid: 10_000, currentBid: nil),
                                         activity: store, service: fake)
-        vm.bidAmountText = "10050" // below the 10_100 minimum
+        vm.bidAmountText = "10050"
 
         let accepted = await vm.placeBid()
 

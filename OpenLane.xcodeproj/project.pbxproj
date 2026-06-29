@@ -21,26 +21,6 @@
 		FCBB881E2FEF0B8E001777FA /* OpenLane.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenLane.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		FCED05F22FF01C0E00798F71 /* Exceptions for "OpenLane" folder in "OpenLane" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				rules.txt,
-			);
-			target = FCBB881D2FEF0B8E001777FA /* OpenLane */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
-/* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		FCED05F32FF01C0E00798F71 /* Exceptions for "OpenLane" folder in "Compile Sources" phase from "OpenLane" target */ = {
-			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
-			buildPhase = FCBB881A2FEF0B8E001777FA /* Sources */;
-			membershipExceptions = (
-				rules.txt,
-			);
-		};
-/* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		AA0000000000000000000003 /* OpenLaneTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -49,10 +29,6 @@
 		};
 		FCBB88202FEF0B8E001777FA /* OpenLane */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				FCED05F22FF01C0E00798F71 /* Exceptions for "OpenLane" folder in "OpenLane" target */,
-				FCED05F32FF01C0E00798F71 /* Exceptions for "OpenLane" folder in "Compile Sources" phase from "OpenLane" target */,
-			);
 			path = OpenLane;
 			sourceTree = "<group>";
 		};

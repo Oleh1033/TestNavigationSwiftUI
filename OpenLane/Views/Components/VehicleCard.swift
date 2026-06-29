@@ -13,11 +13,12 @@ struct VehicleCard: View {
     var participation: BidParticipation? = nil
 
     var body: some View {
-        // Re-renders exactly twice per lot: when upcoming→live and when live→closed.
-        TimelineView(.explicit([vehicle.auctionStartDate, vehicle.auctionEndDate].sorted())) { context in
-            let date = context.date
-            let status = vehicle.auctionStatus(at: date)
-            let isBuyNowAvailable = vehicle.isBuyNowAvailable(at: date)
+        // LazyVStack keeps only ~3-5 visible cards alive, so 1-second ticks are cheap.
+        // .explicit risks missing the boundary by milliseconds, leaving the timer
+        // counting up with a stale .live status — same bug as VehicleDetailView.
+        TimelineView(.periodic(from: .now, by: 1.0)) { _ in
+            let status = vehicle.auctionStatus(at: Date())
+            let isBuyNowAvailable = vehicle.isBuyNowAvailable(at: Date())
 
             VStack(alignment: .leading, spacing: 0) {
                 // MARK: - Photo Header
@@ -120,7 +121,7 @@ struct VehicleCard: View {
                                     .lineLimit(1)
                             }
 
-                            ReserveStatusLabel(vehicle: vehicle, date: date, compact: true)
+                            ReserveStatusLabel(vehicle: vehicle, compact: true)
                                 .lineLimit(1)
                         }
 

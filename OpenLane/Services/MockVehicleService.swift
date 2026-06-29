@@ -160,19 +160,7 @@ actor MockVehicleService: VehicleServiceProtocol {
         decoder.dateDecodingStrategy = .formatted(Self.auctionDateFormatter)
 
         let decodedVehicles = try decoder.decode([Vehicle].self, from: data)
-
-        // After normalizing the (synthetic) schedule relative to "now", a lot
-        // can land in the `upcoming` window while still carrying bid figures
-        // from the dataset. An auction that hasn't opened can't have bids, so we
-        // reset those lots to a true pre-auction state. Any later activity
-        // (e.g. a pre-sale Buy Now) is a real action and shows normally.
-        self.vehicles = decodedVehicles.map { vehicle in
-            guard vehicle.auctionStatus == .upcoming else { return vehicle }
-            var pristine = vehicle
-            pristine.currentBid = nil
-            pristine.bidCount = 0
-            return pristine
-        }
+        self.vehicles = decodedVehicles.map { VehicleMapper.map($0) }
         self.isInitialized = true
     }
 }

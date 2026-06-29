@@ -20,7 +20,7 @@ enum AuctionRules {
     static let minimumBidIncrement = 100
 }
 
-struct Vehicle: Codable, Identifiable, Hashable, Sendable {
+struct Vehicle: Decodable, Identifiable, Hashable, Sendable {
     let id: UUID
     let vin: String
     let year: Int
@@ -45,14 +45,14 @@ struct Vehicle: Codable, Identifiable, Hashable, Sendable {
     let startingBid: Int
     let reservePrice: Int?
     let buyNowPrice: Int?
-    let images: [String]
+    var images: [String]
     let sellingDealership: String
     let lot: String
     var currentBid: Int?
     var bidCount: Int
 
-    let auctionStartDate: Date
-    let auctionEndDate: Date
+    var auctionStartDate: Date
+    var auctionEndDate: Date
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -143,19 +143,13 @@ struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         self.startingBid = startingBid
         self.reservePrice = reservePrice
         self.buyNowPrice = buyNowPrice
-        self.images = Self.normalizeImageURLs(images)
+        self.images = images
         self.sellingDealership = sellingDealership
         self.lot = lot
         self.currentBid = currentBid
         self.bidCount = bidCount
 
-        if let auctionStartDate {
-            self.auctionStartDate = auctionStartDate
-        } else {
-            let scaledOffset = auctionStart.timeIntervalSince(Schedule.datasetAnchor) * Schedule.timeScale
-            self.auctionStartDate = Schedule.launchDate.addingTimeInterval(scaledOffset)
-        }
-
+        self.auctionStartDate = auctionStartDate ?? auctionStart
         if let auctionEndDate {
             self.auctionEndDate = auctionEndDate
         } else {
@@ -192,73 +186,15 @@ struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         self.startingBid = try container.decode(Int.self, forKey: .startingBid)
         self.reservePrice = try container.decodeIfPresent(Int.self, forKey: .reservePrice)
         self.buyNowPrice = try container.decodeIfPresent(Int.self, forKey: .buyNowPrice)
-        let decodedImages = try container.decode([String].self, forKey: .images)
-        self.images = Self.normalizeImageURLs(decodedImages)
+        self.images = try container.decode([String].self, forKey: .images)
         self.sellingDealership = try container.decode(String.self, forKey: .sellingDealership)
         self.lot = try container.decode(String.self, forKey: .lot)
         self.currentBid = try container.decodeIfPresent(Int.self, forKey: .currentBid)
         self.bidCount = try container.decode(Int.self, forKey: .bidCount)
 
-        // Compute normalized dates once and store them
-        let scaledOffset = decAuctionStart.timeIntervalSince(Schedule.datasetAnchor) * Schedule.timeScale
-        let start = Schedule.launchDate.addingTimeInterval(scaledOffset)
-        self.auctionStartDate = start
-        
-        let stable = vin.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        let durationHours = 12 + (stable % 25)
-        self.auctionEndDate = start.addingTimeInterval(TimeInterval(durationHours * 3600))
-    }
-
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(vin, forKey: .vin)
-        try container.encode(year, forKey: .year)
-        try container.encode(make, forKey: .make)
-        try container.encode(model, forKey: .model)
-        try container.encode(trim, forKey: .trim)
-        try container.encode(bodyStyle, forKey: .bodyStyle)
-        try container.encode(exteriorColor, forKey: .exteriorColor)
-        try container.encode(interiorColor, forKey: .interiorColor)
-        try container.encode(engine, forKey: .engine)
-        try container.encode(transmission, forKey: .transmission)
-        try container.encode(drivetrain, forKey: .drivetrain)
-        try container.encode(odometerKm, forKey: .odometerKm)
-        try container.encode(fuelType, forKey: .fuelType)
-        try container.encode(conditionGrade, forKey: .conditionGrade)
-        try container.encode(conditionReport, forKey: .conditionReport)
-        try container.encode(damageNotes, forKey: .damageNotes)
-        try container.encode(titleStatus, forKey: .titleStatus)
-        try container.encode(province, forKey: .province)
-        try container.encode(city, forKey: .city)
-        try container.encode(auctionStart, forKey: .auctionStart)
-        try container.encode(startingBid, forKey: .startingBid)
-        try container.encode(reservePrice, forKey: .reservePrice)
-        try container.encode(buyNowPrice, forKey: .buyNowPrice)
-        try container.encode(images, forKey: .images)
-        try container.encode(sellingDealership, forKey: .sellingDealership)
-        try container.encode(lot, forKey: .lot)
-        try container.encode(currentBid, forKey: .currentBid)
-        try container.encode(bidCount, forKey: .bidCount)
-    }
-
-    private static func normalizeImageURLs(_ urls: [String]) -> [String] {
-        urls.map { urlString in
-            guard urlString.contains("placehold.co"),
-                  let url = URL(string: urlString) else {
-                return urlString
-            }
-            
-            let path = url.path
-            let hasExtension = path.hasSuffix(".png") || path.hasSuffix(".jpg") || path.hasSuffix(".jpeg") || path.hasSuffix("/png")
-            
-            if !hasExtension {
-                var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-                components?.path = path + ".png"
-                return components?.url?.absoluteString ?? urlString
-            }
-            return urlString
-        }
+        // Raw dates — VehicleMapper.map sets the Schedule-normalized values
+        self.auctionStartDate = decAuctionStart
+        self.auctionEndDate = decAuctionStart
     }
 
     // MARK: - UI Helpers
@@ -359,37 +295,6 @@ struct Vehicle: Codable, Identifiable, Hashable, Sendable {
     func isBuyNowAvailable(at date: Date) -> Bool {
         guard let buyNowPrice else { return false }
         return auctionStatus(at: date) != .closed && buyNowPrice > effectivePrice
-    }
-
-    // MARK: - Auction Scheduling (normalized to "now")
-    // The dataset's `auction_start` values are synthetic scheduling data that
-    // cluster in early April 2026. We deterministically normalize them around
-    // the app's launch time so the prototype always shows a realistic — and
-    // *stable* — mix of live / upcoming / closed auctions with working
-    // countdowns, instead of deriving state from a random per-launch hash.
-
-    private enum Schedule {
-        /// Captured once per launch so normalized dates stay constant during the
-        /// session — countdown timers must not reset on every SwiftUI re-render.
-        static let launchDate = Date()
-
-        /// Reference point within the dataset window that maps onto "now". Chosen
-        /// (~55% through the window) together with `timeScale` to yield a
-        /// realistic mix of live / upcoming / closed auctions.
-        static let datasetAnchor: Date = {
-            var components = DateComponents()
-            components.year = 2026
-            components.month = 4
-            components.day = 3
-            components.hour = 22
-            components.timeZone = TimeZone(identifier: "UTC")
-            return Calendar(identifier: .gregorian).date(from: components) ?? Date()
-        }()
-
-        /// Compresses the ~6.5-day dataset spread around "now" so a healthy
-        /// share of auctions are live at any moment (≈63 live / 88 upcoming /
-        /// 49 closed for the bundled 200-vehicle dataset).
-        static let timeScale = 0.5
     }
 
     nonisolated var auctionStatus: AuctionStatus {
