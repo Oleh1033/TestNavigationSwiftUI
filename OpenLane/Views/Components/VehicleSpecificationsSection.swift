@@ -16,7 +16,7 @@ struct VehicleSpecificationsSection: View {
                 .font(.headline)
                 .foregroundStyle(.primary)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
                 specItem(label: "Engine",        value: vehicle.engine,                    icon: "engine.combustion")
                 specItem(label: "Transmission",  value: vehicle.transmission.capitalized,  icon: "gearshape")
                 specItem(label: "Drivetrain",    value: vehicle.drivetrain,                icon: "point.topleft.down.to.point.bottomright.curvepath")
@@ -32,8 +32,13 @@ struct VehicleSpecificationsSection: View {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             } label: {
                 Label("Copy VIN to Clipboard", systemImage: "doc.on.doc")
-                    .font(.caption)
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground))
                     .foregroundStyle(.blue)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .padding(.top, 4)
         }

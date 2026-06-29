@@ -7,10 +7,18 @@
 
 import Foundation
 
-enum AuctionStatus: String, Codable, CaseIterable {
-    case live = "Live Now"
-    case upcoming = "Upcoming"
-    case closed = "Closed"
+enum AuctionStatus: String, CaseIterable {
+    case live     = "live"
+    case upcoming = "upcoming"
+    case closed   = "closed"
+
+    var displayName: String {
+        switch self {
+        case .live:     return "Live Now"
+        case .upcoming: return "Upcoming"
+        case .closed:   return "Closed"
+        }
+    }
 }
 
 /// Shared auction business rules so the ViewModel and the service validate

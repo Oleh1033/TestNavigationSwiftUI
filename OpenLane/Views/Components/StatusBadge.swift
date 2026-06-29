@@ -29,7 +29,7 @@ struct StatusBadge: View {
                     }
             }
 
-            Text(status.rawValue.uppercased())
+            Text(status.displayName.uppercased())
                 .font(.caption2)
                 .fontWeight(.bold)
         }

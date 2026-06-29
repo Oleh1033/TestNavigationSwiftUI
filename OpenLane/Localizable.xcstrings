@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "·" : {
+
+    },
     "%lld bids" : {
 
     },
@@ -37,7 +40,7 @@
     "Bidding opens " : {
 
     },
-    "Buy now" : {
+    "Buy %@" : {
 
     },
     "Buy Now Available" : {
@@ -67,9 +70,6 @@
     "Current Price" : {
 
     },
-    "Ended" : {
-
-    },
     "Enter Bid" : {
 
     },
@@ -89,6 +89,9 @@
 
     },
     "Minimum Bid Required" : {
+
+    },
+    "No bids" : {
 
     },
     "No bids yet" : {

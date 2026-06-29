@@ -109,11 +109,11 @@ struct InventoryView: View {
                 Menu {
                     Button("All Statuses", action: { viewModel.selectedStatusFilter = nil })
                     ForEach(AuctionStatus.allCases, id: \.self) { status in
-                        Button(status.rawValue) { viewModel.selectedStatusFilter = status }
+                        Button(status.displayName) { viewModel.selectedStatusFilter = status }
                     }
                 } label: {
                     filterBadgeLabel(
-                        title: viewModel.selectedStatusFilter?.rawValue ?? "All Statuses",
+                        title: viewModel.selectedStatusFilter?.displayName ?? "All Statuses",
                         isActive: viewModel.selectedStatusFilter != nil
                     )
                 }
@@ -223,7 +223,7 @@ struct InventoryView: View {
                         FavoriteButton(isFavorite: viewModel.isFavorite(vehicle.id), overlay: true) {
                             viewModel.toggleFavorite(vehicle.id)
                         }
-                        .padding(10)
+                        .padding(8)
                     }
                 }
             }
