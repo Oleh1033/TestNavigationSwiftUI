@@ -244,14 +244,18 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
 
     private static func normalizeImageURLs(_ urls: [String]) -> [String] {
         urls.map { urlString in
-            if urlString.contains("placehold.co") && !urlString.contains(".png") && !urlString.contains(".jpg") && !urlString.contains("/png") {
-                if let queryIndex = urlString.firstIndex(of: "?") {
-                    var modified = urlString
-                    modified.insert(contentsOf: ".png", at: queryIndex)
-                    return modified
-                } else {
-                    return urlString + ".png"
-                }
+            guard urlString.contains("placehold.co"),
+                  let url = URL(string: urlString) else {
+                return urlString
+            }
+            
+            let path = url.path
+            let hasExtension = path.hasSuffix(".png") || path.hasSuffix(".jpg") || path.hasSuffix(".jpeg") || path.hasSuffix("/png")
+            
+            if !hasExtension {
+                var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                components?.path = path + ".png"
+                return components?.url?.absoluteString ?? urlString
             }
             return urlString
         }

@@ -9,7 +9,7 @@ import Foundation
 
 /// A thread-safe wrapper to hold and cancel a Task.
 /// Safe to read and write from any concurrency context.
-public final class TaskReference: Sendable {
+public final class TaskReference: @unchecked Sendable {
     private let lock = NSLock()
     private var task: Task<Void, Never>?
     

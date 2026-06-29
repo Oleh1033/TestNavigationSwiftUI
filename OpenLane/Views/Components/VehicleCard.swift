@@ -13,197 +13,189 @@ struct VehicleCard: View {
     var participation: BidParticipation? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // MARK: - Photo Header
-            ZStack(alignment: .topLeading) {
-                // Cached image with a nice placeholder
-                CachedAsyncImage(url: URL(string: vehicle.images.first ?? "")) { image in
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
+        // Re-renders exactly twice per lot: when upcoming→live and when live→closed.
+        TimelineView(.explicit([vehicle.auctionStartDate, vehicle.auctionEndDate].sorted())) { context in
+            let date = context.date
+            let status = vehicle.auctionStatus(at: date)
+            let isBuyNowAvailable = vehicle.isBuyNowAvailable(at: date)
+
+            VStack(alignment: .leading, spacing: 0) {
+                // MARK: - Photo Header
+                ZStack(alignment: .topLeading) {
+                    CachedAsyncImage(url: URL(string: vehicle.images.first ?? "")) { image in
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(height: 180)
+                            .clipped()
+                    } placeholder: {
+                        ZStack {
+                            LinearGradient(
+                                colors: [Color(uiColor: .systemGray5), Color(uiColor: .systemGray6)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            VStack(spacing: 8) {
+                                Image(systemName: "car.fill")
+                                    .font(.system(size: 40))
+                                    .foregroundStyle(.secondary)
+                                Text(vehicle.displayTitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .bold()
+                            }
+                        }
                         .frame(height: 180)
-                        .clipped()
-                } placeholder: {
-                    ZStack {
-                        LinearGradient(
-                            colors: [Color(uiColor: .systemGray5), Color(uiColor: .systemGray6)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                        
-                        VStack(spacing: 8) {
-                            Image(systemName: "car.fill")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.secondary)
-                            Text(vehicle.displayTitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .bold()
+                    }
+
+                    // Badges overlay (status + grade on the left; the watchlist
+                    // heart is overlaid at the row level so it stays clear of the
+                    // navigation tap target).
+                    HStack(spacing: 6) {
+                        StatusBadge(status: status)
+                        HStack(spacing: 2) {
+                            Image(systemName: "star.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.yellow)
+                            Text(vehicle.formattedGrade)
+                                .font(.caption2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(.primary)
                         }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Capsule())
+                        Spacer()
                     }
-                    .frame(height: 180)
+                    .padding(10)
                 }
-                
-                // Badges overlay (status + grade on the left; the watchlist
-                // heart is overlaid at the row level so it stays clear of the
-                // navigation tap target).
-                HStack(spacing: 6) {
-                    StatusBadge(status: vehicle.auctionStatus)
-                    // Condition grade badge
-                    HStack(spacing: 2) {
-                        Image(systemName: "star.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.yellow)
-                        Text(vehicle.formattedGrade)
-                            .font(.caption2)
-                            .fontWeight(.bold)
-                            .foregroundStyle(.primary)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Capsule())
-                    Spacer()
-                }
-                .padding(10)
-            }
-            .frame(height: 180)
-            
-            // MARK: - Card Body
-            VStack(alignment: .leading, spacing: 10) {
-                // Title and Subtitle
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(vehicle.displayTitle)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    
-                    Text(vehicle.displaySubtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                
-                // Specifications row
-                HStack(spacing: 12) {
-                    Label(vehicle.formattedOdometer, systemImage: "speedometer")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    
-                    Label(vehicle.displayLocation, systemImage: "mappin.and.ellipse")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                
-                Divider()
-                    .padding(.vertical, 2)
-                
-                // MARK: - Price / Bid Info & Countdown Row
-                HStack(alignment: .bottom) {
+                .frame(height: 180)
+
+                // MARK: - Card Body
+                VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(vehicle.auctionStatus == .closed ? "Final Bid" : (vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"))
-                            .font(.caption2)
+                        Text(vehicle.displayTitle)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text(vehicle.displaySubtitle)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .textCase(.uppercase)
-
-                        Text(vehicle.formattedPrice(vehicle.effectivePrice))
-                            .font(.title3)
-                            .fontWeight(.bold)
-                            .foregroundStyle(priceColor)
-
-                        Text(vehicle.bidCount == 0 ? "No bids yet" : "\(vehicle.bidCount) bids")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-
-                        // My standing on this lot (high bid / purchased), if any.
-                        if let participation {
-                            BidActivityBadge(participation: participation, compact: true)
-                                .lineLimit(1)
-                        }
-
-                        ReserveStatusLabel(vehicle: vehicle, compact: true)
                             .lineLimit(1)
                     }
 
-                    Spacer()
+                    HStack(spacing: 12) {
+                        Label(vehicle.formattedOdometer, systemImage: "speedometer")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Label(vehicle.displayLocation, systemImage: "mappin.and.ellipse")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
 
-                    // Countdown timer
-                    VStack(alignment: .trailing, spacing: 2) {
-                        // Buy Now price, when offered
-                        if vehicle.isBuyNowAvailable, let buyNow = vehicle.buyNowPrice {
-                            Text("Buy now")
+                    Divider()
+                        .padding(.vertical, 2)
+
+                    // MARK: - Price / Bid Info & Countdown Row
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(status == .closed ? "Final Bid" : (vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .textCase(.uppercase)
-                            Text(vehicle.formattedPrice(buyNow))
-                                .font(.subheadline)
+
+                            Text(vehicle.formattedPrice(vehicle.effectivePrice))
+                                .font(.title3)
                                 .fontWeight(.bold)
-                                .foregroundStyle(.green)
-                                .padding(.bottom, 4)
+                                .foregroundStyle(priceColor(for: status))
+
+                            Text(vehicle.bidCount == 0 ? "No bids yet" : "\(vehicle.bidCount) bids")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+
+                            if let participation {
+                                BidActivityBadge(participation: participation, compact: true)
+                                    .lineLimit(1)
+                            }
+
+                            ReserveStatusLabel(vehicle: vehicle, date: date, compact: true)
+                                .lineLimit(1)
                         }
 
-                        Text(timerLabel)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .textCase(.uppercase)
+                        Spacer()
 
-                        if vehicle.auctionStatus == .live {
-                            HStack(spacing: 3) {
-                                Image(systemName: "timer")
-                                    .font(.caption)
-                                    .foregroundStyle(.red)
-                                Text(vehicle.auctionEndDate, style: .timer)
-                                    .font(.caption)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(.red)
-                                    .monospacedDigit()
+                        // Countdown / Buy Now column
+                        VStack(alignment: .trailing, spacing: 2) {
+                            if isBuyNowAvailable, let buyNow = vehicle.buyNowPrice {
+                                Text("Buy now")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .textCase(.uppercase)
+                                Text(vehicle.formattedPrice(buyNow))
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(.green)
+                                    .padding(.bottom, 4)
                             }
-                        } else if vehicle.auctionStatus == .upcoming {
-                            HStack(spacing: 3) {
-                                Image(systemName: "calendar")
-                                    .font(.caption)
-                                    .foregroundStyle(.blue)
-                                Text(vehicle.auctionStartDate, style: .relative)
-                                    .font(.caption)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(.blue)
-                            }
-                        } else {
-                            Text("Ended")
-                                .font(.caption)
-                                .fontWeight(.semibold)
+
+                            Text(timerLabel(for: status))
+                                .font(.caption2)
                                 .foregroundStyle(.secondary)
+                                .textCase(.uppercase)
+
+                            if status == .live {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "timer")
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                    Text(vehicle.auctionEndDate, style: .timer)
+                                        .font(.caption)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(.red)
+                                        .monospacedDigit()
+                                }
+                            } else if status == .upcoming {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "calendar")
+                                        .font(.caption)
+                                        .foregroundStyle(.blue)
+                                    Text(vehicle.auctionStartDate, style: .relative)
+                                        .font(.caption)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(.blue)
+                                }
+                            } else {
+                                Text("Ended")
+                                    .font(.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
+                .padding(12)
             }
-            .padding(12)
-        }
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 3)
-    }
-    
-    private var priceColor: Color {
-        switch vehicle.auctionStatus {
-        case .live:
-            return .primary
-        case .upcoming:
-            return .blue
-        case .closed:
-            return .secondary
+            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 3)
         }
     }
-    
-    private var timerLabel: String {
-        switch vehicle.auctionStatus {
-        case .live:
-            return "Time Left"
-        case .upcoming:
-            return "Starts In"
-        case .closed:
-            return "Auction Status"
+
+    private func priceColor(for status: AuctionStatus) -> Color {
+        switch status {
+        case .live:    return .primary
+        case .upcoming: return .blue
+        case .closed:  return .secondary
+        }
+    }
+
+    private func timerLabel(for status: AuctionStatus) -> String {
+        switch status {
+        case .live:    return "Time Left"
+        case .upcoming: return "Starts In"
+        case .closed:  return "Auction Status"
         }
     }
 }

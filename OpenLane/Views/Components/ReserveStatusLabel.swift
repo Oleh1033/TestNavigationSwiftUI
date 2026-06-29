@@ -11,14 +11,16 @@ import SwiftUI
 /// Renders nothing when there is no reserve or nothing useful to say yet.
 struct ReserveStatusLabel: View {
     let vehicle: Vehicle
+    /// Anchor date for status evaluation — pass `context.date` from a `TimelineView`.
+    var date: Date = Date()
     /// Compact styling for dense places like the inventory card.
     var compact: Bool = false
 
     var body: some View {
-        if let state = vehicle.reserveState {
+        if let state = vehicle.reserveState(at: date) {
             HStack(spacing: compact ? 3 : 6) {
                 Image(systemName: state.iconName)
-                Text(vehicle.reserveStatusText)
+                Text(vehicle.reserveStatusText(at: date))
                     .fontWeight(.semibold)
             }
             .font(compact ? .caption2 : .caption)

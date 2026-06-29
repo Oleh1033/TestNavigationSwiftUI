@@ -16,44 +16,48 @@ struct VehicleDetailView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    // MARK: - Image Gallery Carousel
-                    imageCarousel
-                        .frame(height: 250)
-                    
-                    VStack(alignment: .leading, spacing: 20) {
-                        // MARK: - Title & Basic Stats
-                        titleHeader
-                        
-                        Divider()
-                        
-                        // MARK: - Auction Timer Banner
-                        auctionTimerBanner
+        // Re-renders exactly twice per lot: when upcoming→live and when live→closed.
+        TimelineView(.explicit([viewModel.vehicle.auctionStartDate, viewModel.vehicle.auctionEndDate].sorted())) { context in
+            let date = context.date
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        // MARK: - Image Gallery Carousel
+                        imageCarousel
+                            .frame(height: 250)
 
-                        // MARK: - Buy Now Banner
-                        buyNowBanner
+                        VStack(alignment: .leading, spacing: 20) {
+                            // MARK: - Title & Basic Stats
+                            titleHeader(at: date)
 
-                        // MARK: - Key Specifications
-                        specificationsGrid
-                        
-                        // MARK: - Condition Details
-                        conditionCard
-                        
-                        // MARK: - Damage Notes
-                        damageNotesSection
-                        
-                        // MARK: - Dealership Info
-                        dealershipSection
+                            Divider()
+
+                            // MARK: - Auction Timer Banner
+                            auctionTimerBanner(at: date)
+
+                            // MARK: - Buy Now Banner
+                            buyNowBanner(at: date)
+
+                            // MARK: - Key Specifications
+                            specificationsGrid
+
+                            // MARK: - Condition Details
+                            conditionCard
+
+                            // MARK: - Damage Notes
+                            damageNotesSection
+
+                            // MARK: - Dealership Info
+                            dealershipSection
+                        }
+                        .padding(.horizontal)
                     }
-                    .padding(.horizontal)
+                    .padding(.bottom, 32)
                 }
-                .padding(.bottom, 32)
+
+                // MARK: - Sticky Bottom Action Bar
+                bottomActionBar(at: date)
             }
-            
-            // MARK: - Sticky Bottom Action Bar
-            bottomActionBar
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarRole(.editor) // Hides "Back" text in iOS 16+ for cleaner title
@@ -108,17 +112,17 @@ struct VehicleDetailView: View {
     }
 
     // MARK: - Title Header
-    private var titleHeader: some View {
+    private func titleHeader(at date: Date) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 Text(viewModel.vehicle.displayTitle)
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundStyle(.primary)
-                
+
                 Spacer()
-                
-                StatusBadge(status: viewModel.vehicle.auctionStatus)
+
+                StatusBadge(status: viewModel.vehicle.auctionStatus(at: date))
             }
             
             Text(viewModel.vehicle.displaySubtitle)
@@ -136,9 +140,10 @@ struct VehicleDetailView: View {
     }
 
     // MARK: - Auction Timer Banner
-    private var auctionTimerBanner: some View {
-        HStack {
-            if viewModel.vehicle.auctionStatus == .live {
+    private func auctionTimerBanner(at date: Date) -> some View {
+        let status = viewModel.vehicle.auctionStatus(at: date)
+        return HStack {
+            if status == .live {
                 HStack(spacing: 8) {
                     Image(systemName: "timer")
                         .foregroundStyle(.red)
@@ -150,7 +155,7 @@ struct VehicleDetailView: View {
                         .foregroundStyle(.red)
                         .monospacedDigit()
                 }
-            } else if viewModel.vehicle.auctionStatus == .upcoming {
+            } else if status == .upcoming {
                 HStack(spacing: 8) {
                     Image(systemName: "calendar")
                         .foregroundStyle(.blue)
@@ -173,14 +178,14 @@ struct VehicleDetailView: View {
             Spacer()
         }
         .padding()
-        .background(timerBannerBgColor.opacity(0.1))
+        .background(timerBannerBgColor(for: status).opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Buy Now Banner
     @ViewBuilder
-    private var buyNowBanner: some View {
-        if let buyNow = viewModel.vehicle.buyNowPrice {
+    private func buyNowBanner(at date: Date) -> some View {
+        if viewModel.vehicle.isBuyNowAvailable(at: date), let buyNow = viewModel.vehicle.buyNowPrice {
             HStack(spacing: 10) {
                 Image(systemName: "bolt.fill")
                     .foregroundStyle(.green)
@@ -205,8 +210,8 @@ struct VehicleDetailView: View {
         }
     }
 
-    private var timerBannerBgColor: Color {
-        switch viewModel.vehicle.auctionStatus {
+    private func timerBannerBgColor(for status: AuctionStatus) -> Color {
+        switch status {
         case .live: return .red
         case .upcoming: return .blue
         case .closed: return .secondary
@@ -392,24 +397,25 @@ struct VehicleDetailView: View {
     }
 
     // MARK: - Bottom Action Bar
-    private var bottomActionBar: some View {
-        VStack(spacing: 0) {
+    private func bottomActionBar(at date: Date) -> some View {
+        let status = viewModel.vehicle.auctionStatus(at: date)
+        let isBuyNowAvailable = viewModel.vehicle.isBuyNowAvailable(at: date)
+        return VStack(spacing: 0) {
             Divider()
-            
+
             HStack(spacing: 16) {
-                // Bid Info
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(viewModel.vehicle.auctionStatus == .closed ? "Final Bid" : "Current Bid")
+                    Text(status == .closed ? "Final Bid" : (viewModel.vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .textCase(.uppercase)
-                    
+
                     let currentAmount = viewModel.vehicle.currentBid ?? viewModel.vehicle.startingBid
                     Text(currentAmount.formatted(.currency(code: "USD").precision(.fractionLength(0))))
                         .font(.title2)
                         .fontWeight(.bold)
-                        .foregroundStyle(bottomPriceColor)
-                    
+                        .foregroundStyle(status == .closed ? Color.secondary : Color.primary)
+
                     Text(viewModel.vehicle.bidCount == 0 ? "No bids yet" : "\(viewModel.vehicle.bidCount) bids placed")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -418,25 +424,23 @@ struct VehicleDetailView: View {
                         BidActivityBadge(participation: participation)
                     }
 
-                    ReserveStatusLabel(vehicle: viewModel.vehicle)
+                    ReserveStatusLabel(vehicle: viewModel.vehicle, date: date)
                 }
-                
+
                 Spacer()
-                
-                // Bid Button
-                Button(action: {
-                    showBidSheet = true
-                }) {
-                    Text(bidButtonTitle)
+
+                // Bid / Buy Now button
+                Button(action: { showBidSheet = true }) {
+                    Text(bidButtonTitle(for: status, isBuyNowAvailable: isBuyNowAvailable))
                         .font(.headline)
                         .fontWeight(.bold)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(bidButtonColor)
+                        .background(bidButtonColor(for: status, isBuyNowAvailable: isBuyNowAvailable))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-                .disabled(!canUseBottomAction)
+                .disabled(status != .live && !isBuyNowAvailable)
                 .frame(width: 180)
             }
             .padding(.horizontal, 16)
@@ -446,36 +450,19 @@ struct VehicleDetailView: View {
         }
     }
 
-
-    private var bottomPriceColor: Color {
-        viewModel.vehicle.auctionStatus == .closed ? .secondary : .primary
-    }
-
-    /// The bottom button is actionable for live auctions (bidding) and for any
-    /// auction that still offers Buy Now (e.g. an upcoming pre-sale purchase).
-    private var canUseBottomAction: Bool {
-        viewModel.vehicle.auctionStatus == .live || viewModel.vehicle.isBuyNowAvailable
-    }
-
-    private var bidButtonTitle: String {
-        switch viewModel.vehicle.auctionStatus {
-        case .live:
-            return "Place Bid"
-        case .upcoming:
-            return viewModel.vehicle.isBuyNowAvailable ? "Buy Now" : "Starts Soon"
-        case .closed:
-            return "Auction Closed"
+    private func bidButtonTitle(for status: AuctionStatus, isBuyNowAvailable: Bool) -> String {
+        switch status {
+        case .live:     return "Place Bid"
+        case .upcoming: return isBuyNowAvailable ? "Buy Now" : "Starts Soon"
+        case .closed:   return "Auction Closed"
         }
     }
 
-    private var bidButtonColor: Color {
-        switch viewModel.vehicle.auctionStatus {
-        case .live:
-            return .blue
-        case .upcoming:
-            return viewModel.vehicle.isBuyNowAvailable ? .green : .blue.opacity(0.4)
-        case .closed:
-            return .secondary.opacity(0.4)
+    private func bidButtonColor(for status: AuctionStatus, isBuyNowAvailable: Bool) -> Color {
+        switch status {
+        case .live:     return .blue
+        case .upcoming: return isBuyNowAvailable ? .green : .blue.opacity(0.4)
+        case .closed:   return .secondary.opacity(0.4)
         }
     }
 }
