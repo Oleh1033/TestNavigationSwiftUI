@@ -1,0 +1,168 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld bids" : {
+
+    },
+    "%lld bids placed" : {
+
+    },
+    "+%@" : {
+
+    },
+    "$" : {
+
+    },
+    "All Body Styles" : {
+
+    },
+    "All Makes" : {
+
+    },
+    "All Statuses" : {
+
+    },
+    "Auction has ended." : {
+
+    },
+    "Auction starts in:" : {
+
+    },
+    "Bid Placed Successfully!" : {
+
+    },
+    "Bidding Ends in:" : {
+
+    },
+    "Bidding opens " : {
+
+    },
+    "Buy now" : {
+
+    },
+    "Buy Now Available" : {
+
+    },
+    "Buy Now for %@" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear Filters" : {
+
+    },
+    "Condition Report" : {
+
+    },
+    "Copy VIN to Clipboard" : {
+
+    },
+    "Current Bid" : {
+
+    },
+    "Current Price" : {
+
+    },
+    "Ended" : {
+
+    },
+    "Enter Bid" : {
+
+    },
+    "Failed to load inventory" : {
+
+    },
+    "Final Bid" : {
+
+    },
+    "Grade / 5.0" : {
+
+    },
+    "Loading auction inventory..." : {
+
+    },
+    "Lot %@" : {
+
+    },
+    "Minimum Bid Required" : {
+
+    },
+    "No bids yet" : {
+
+    },
+    "No major cosmetic damage or mechanical issues reported." : {
+
+    },
+    "No Photo Available" : {
+
+    },
+    "No vehicles match your search" : {
+
+    },
+    "OpenLane Auctions" : {
+
+    },
+    "Place Bid" : {
+
+    },
+    "Placing Bid..." : {
+
+    },
+    "Remove from saved" : {
+
+    },
+    "Reported Damage / Wear" : {
+
+    },
+    "Retry" : {
+
+    },
+    "Save vehicle" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Saved (%lld)" : {
+
+    },
+    "Search make, model, year, trim..." : {
+
+    },
+    "Seller Details" : {
+
+    },
+    "Showing %lld vehicles" : {
+
+    },
+    "Skip the bidding and purchase outright." : {
+
+    },
+    "Sort: %@" : {
+
+    },
+    "Specifications" : {
+
+    },
+    "Starting Bid" : {
+
+    },
+    "Submit Bid" : {
+
+    },
+    "Try refining your search terms or clearing active filters." : {
+
+    },
+    "Vehicle Condition" : {
+
+    },
+    "You are currently the highest bidder." : {
+
+    }
+  },
+  "version" : "1.2"
+}

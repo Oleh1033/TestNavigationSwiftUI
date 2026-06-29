@@ -9,7 +9,7 @@ import Foundation
 import Observation
 
 /// The user's standing on a lot they've engaged with.
-public enum BidParticipation: Equatable {
+enum BidParticipation: Equatable {
     case highBid(Int)   // my bid is currently the top bid
     case outbid(Int)    // someone bid higher than my bid
     case purchased      // I bought the vehicle outright (Buy Now)
@@ -22,7 +22,7 @@ public enum BidParticipation: Equatable {
 /// Constrained to `Observable` because the conformer must drive SwiftUI updates
 /// when activity changes; `@MainActor` because it is UI-facing state.
 @MainActor
-public protocol BidActivityStoring: AnyObject, Observable {
+protocol BidActivityStoring: AnyObject, Observable {
     func recordBid(vehicleId: UUID, amount: Int)
     func recordPurchase(vehicleId: UUID, amount: Int)
     func participation(for vehicle: Vehicle) -> BidParticipation?

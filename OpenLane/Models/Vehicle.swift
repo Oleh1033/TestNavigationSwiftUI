@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum AuctionStatus: String, Codable, CaseIterable {
+enum AuctionStatus: String, Codable, CaseIterable {
     case live = "Live Now"
     case upcoming = "Upcoming"
     case closed = "Closed"
@@ -15,46 +15,46 @@ public enum AuctionStatus: String, Codable, CaseIterable {
 
 /// Shared auction business rules so the ViewModel and the service validate
 /// against the exact same numbers (no client/server drift).
-public enum AuctionRules {
+enum AuctionRules {
     /// Minimum amount a new bid must exceed the current price by.
-    public static let minimumBidIncrement = 100
+    static let minimumBidIncrement = 100
 }
 
-public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
-    public let id: UUID
-    public let vin: String
-    public let year: Int
-    public let make: String
-    public let model: String
-    public let trim: String
-    public let bodyStyle: String
-    public let exteriorColor: String
-    public let interiorColor: String
-    public let engine: String
-    public let transmission: String
-    public let drivetrain: String
-    public let odometerKm: Int
-    public let fuelType: String
-    public let conditionGrade: Double
-    public let conditionReport: String
-    public let damageNotes: [String]
-    public let titleStatus: String
-    public let province: String
-    public let city: String
-    public let auctionStart: Date
-    public let startingBid: Int
-    public let reservePrice: Int?
-    public let buyNowPrice: Int?
-    public let images: [String]
-    public let sellingDealership: String
-    public let lot: String
-    public var currentBid: Int?
-    public var bidCount: Int
+struct Vehicle: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let vin: String
+    let year: Int
+    let make: String
+    let model: String
+    let trim: String
+    let bodyStyle: String
+    let exteriorColor: String
+    let interiorColor: String
+    let engine: String
+    let transmission: String
+    let drivetrain: String
+    let odometerKm: Int
+    let fuelType: String
+    let conditionGrade: Double
+    let conditionReport: String
+    let damageNotes: [String]
+    let titleStatus: String
+    let province: String
+    let city: String
+    let auctionStart: Date
+    let startingBid: Int
+    let reservePrice: Int?
+    let buyNowPrice: Int?
+    let images: [String]
+    let sellingDealership: String
+    let lot: String
+    var currentBid: Int?
+    var bidCount: Int
 
-    public let auctionStartDate: Date
-    public let auctionEndDate: Date
+    let auctionStartDate: Date
+    let auctionEndDate: Date
 
-    public enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey {
         case id
         case vin
         case year
@@ -86,7 +86,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         case bidCount = "bid_count"
     }
 
-    public init(
+    init(
         id: UUID,
         vin: String,
         year: Int,
@@ -165,7 +165,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    public init(from decoder: any Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(UUID.self, forKey: .id)
         self.vin = try container.decode(String.self, forKey: .vin)
@@ -209,7 +209,7 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         self.auctionEndDate = start.addingTimeInterval(TimeInterval(durationHours * 3600))
     }
 
-    public func encode(to encoder: any Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(vin, forKey: .vin)
@@ -263,46 +263,46 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
 
     // MARK: - UI Helpers
 
-    public var displayTitle: String {
+    var displayTitle: String {
         "\(year) \(make) \(model)"
     }
 
-    public var displaySubtitle: String {
+    var displaySubtitle: String {
         "\(trim) • \(bodyStyle.capitalized)"
     }
 
-    public var formattedOdometer: String {
+    var formattedOdometer: String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         let formattedNumber = formatter.string(from: NSNumber(value: odometerKm)) ?? "\(odometerKm)"
         return "\(formattedNumber) km"
     }
 
-    public var formattedGrade: String {
+    var formattedGrade: String {
         String(format: "%.1f", conditionGrade)
     }
 
-    public var displayLocation: String {
+    var displayLocation: String {
         "\(city), \(province)"
     }
 
     /// The price a buyer currently has to beat.
-    public var effectivePrice: Int {
+    var effectivePrice: Int {
         currentBid ?? startingBid
     }
 
-    public func formattedPrice(_ value: Int) -> String {
+    func formattedPrice(_ value: Int) -> String {
         value.formatted(.currency(code: "USD").precision(.fractionLength(0)))
     }
 
     // MARK: - Reserve / Buy Now
 
-    public var hasReserve: Bool { reservePrice != nil }
+    var hasReserve: Bool { reservePrice != nil }
 
     /// Buyer-facing reserve status. We deliberately never expose the reserve
     /// *amount* (that stays secret) — only the binary met / not-met signal, the
     /// way real auctions do.
-    public enum ReserveState {
+    enum ReserveState {
         case met            // current bid has reached the seller's hidden floor
         case notMet         // active auction, floor not yet reached
         case notMetClosed   // auction ended below the floor
@@ -311,11 +311,11 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
     /// `nil` means: don't surface anything. We hide "not met" on auctions that
     /// haven't received a bid yet, to avoid discouraging noise before bidding
     /// has even started.
-    public nonisolated var reserveState: ReserveState? {
+    nonisolated var reserveState: ReserveState? {
         reserveState(at: Date())
     }
 
-    public func reserveState(at date: Date) -> ReserveState? {
+    func reserveState(at date: Date) -> ReserveState? {
         guard let reservePrice else { return nil }
 
         if (currentBid ?? 0) >= reservePrice {
@@ -327,11 +327,11 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         return bidCount > 0 ? .notMet : nil
     }
 
-    public nonisolated var reserveStatusText: String {
+    nonisolated var reserveStatusText: String {
         reserveStatusText(at: Date())
     }
 
-    public func reserveStatusText(at date: Date) -> String {
+    func reserveStatusText(at date: Date) -> String {
         switch reserveState(at: date) {
         case .met:
             return "Reserve met"
@@ -347,16 +347,16 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    public var hasBuyNow: Bool { buyNowPrice != nil }
+    var hasBuyNow: Bool { buyNowPrice != nil }
 
     /// Buy Now is offered before and during the auction (pre-sale and live), as
     /// long as the auction hasn't closed and the price hasn't already climbed
     /// past the Buy Now price.
-    public nonisolated var isBuyNowAvailable: Bool {
+    nonisolated var isBuyNowAvailable: Bool {
         isBuyNowAvailable(at: Date())
     }
 
-    public func isBuyNowAvailable(at date: Date) -> Bool {
+    func isBuyNowAvailable(at date: Date) -> Bool {
         guard let buyNowPrice else { return false }
         return auctionStatus(at: date) != .closed && buyNowPrice > effectivePrice
     }
@@ -392,11 +392,11 @@ public struct Vehicle: Codable, Identifiable, Hashable, Sendable {
         static let timeScale = 0.5
     }
 
-    public nonisolated var auctionStatus: AuctionStatus {
+    nonisolated var auctionStatus: AuctionStatus {
         auctionStatus(at: Date())
     }
 
-    public func auctionStatus(at date: Date) -> AuctionStatus {
+    func auctionStatus(at date: Date) -> AuctionStatus {
         if date < auctionStartDate {
             return .upcoming
         } else if date < auctionEndDate {

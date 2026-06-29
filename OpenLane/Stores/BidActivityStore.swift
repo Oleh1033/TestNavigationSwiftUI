@@ -18,41 +18,41 @@ import Observation
 /// a real (or simulated) market exists.
 @Observable
 @MainActor
-public final class BidActivityStore: BidActivityStoring {
-    public private(set) var myBids: [UUID: Int] = [:]
-    public private(set) var purchased: Set<UUID> = []
-    public private(set) var favorites: Set<UUID> = []
+final class BidActivityStore: BidActivityStoring {
+    private(set) var myBids: [UUID: Int] = [:]
+    private(set) var purchased: Set<UUID> = []
+    private(set) var favorites: Set<UUID> = []
 
-    public init() {}
+    init() {}
 
     // MARK: - Bidding activity
 
-    public func recordBid(vehicleId: UUID, amount: Int) {
+    func recordBid(vehicleId: UUID, amount: Int) {
         myBids[vehicleId] = amount
     }
 
-    public func recordPurchase(vehicleId: UUID, amount: Int) {
+    func recordPurchase(vehicleId: UUID, amount: Int) {
         myBids[vehicleId] = amount
         purchased.insert(vehicleId)
     }
 
     /// Buyer-facing status for a lot, or `nil` if the user hasn't engaged with it.
-    public func participation(for vehicle: Vehicle) -> BidParticipation? {
+    func participation(for vehicle: Vehicle) -> BidParticipation? {
         if purchased.contains(vehicle.id) { return .purchased }
         guard let mine = myBids[vehicle.id] else { return nil }
         let market = vehicle.currentBid ?? vehicle.startingBid
         return market > mine ? .outbid(mine) : .highBid(mine)
     }
 
-    public var activeBidCount: Int { myBids.count }
+    var activeBidCount: Int { myBids.count }
 
     // MARK: - Favorites / Watchlist
 
-    public func isFavorite(_ id: UUID) -> Bool {
+    func isFavorite(_ id: UUID) -> Bool {
         favorites.contains(id)
     }
 
-    public func toggleFavorite(_ id: UUID) {
+    func toggleFavorite(_ id: UUID) {
         if favorites.contains(id) {
             favorites.remove(id)
         } else {
@@ -60,5 +60,5 @@ public final class BidActivityStore: BidActivityStoring {
         }
     }
 
-    public var favoritesCount: Int { favorites.count }
+    var favoritesCount: Int { favorites.count }
 }

@@ -9,33 +9,33 @@ import SwiftUI
 import UIKit
 
 /// Thread-safe in-memory cache for UIImages.
-public final class ImageCache: @unchecked Sendable {
-    public static let shared = ImageCache()
+final class ImageCache: @unchecked Sendable {
+    static let shared = ImageCache()
     private let cache = NSCache<NSURL, UIImage>()
     
     private init() {
         cache.countLimit = 100 // Cache up to 100 images in memory
     }
     
-    public func get(for url: URL) -> UIImage? {
+    func get(for url: URL) -> UIImage? {
         cache.object(forKey: url as NSURL)
     }
     
-    public func set(_ image: UIImage, for url: URL) {
+    func set(_ image: UIImage, for url: URL) {
         cache.setObject(image, forKey: url as NSURL)
     }
 }
 
 /// A SwiftUI view wrapper that performs synchronous cache checking on render
 /// and falls back to asynchronous loading using Task.
-public struct CachedAsyncImage<Content: View, Placeholder: View>: View {
+struct CachedAsyncImage<Content: View, Placeholder: View>: View {
     private let url: URL?
     private let content: (Image) -> Content
     private let placeholder: () -> Placeholder
     
     @State private var uiImage: UIImage? = nil
     
-    public init(
+    init(
         url: URL?,
         @ViewBuilder content: @escaping (Image) -> Content,
         @ViewBuilder placeholder: @escaping () -> Placeholder
@@ -45,7 +45,7 @@ public struct CachedAsyncImage<Content: View, Placeholder: View>: View {
         self.placeholder = placeholder
     }
     
-    public var body: some View {
+    var body: some View {
         let displayImage = uiImage ?? (url.flatMap { ImageCache.shared.get(for: $0) })
         
         return ZStack {

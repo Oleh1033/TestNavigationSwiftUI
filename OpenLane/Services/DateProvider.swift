@@ -8,13 +8,13 @@
 import Foundation
 
 /// A thread-safe, mockable clock provider to resolve temporal coupling.
-public protocol DateProviding: Sendable {
+protocol DateProviding: Sendable {
     var now: Date { get }
 }
 
 /// Production implementation returning the actual system time.
-public struct SystemDateProvider: DateProviding {
-    public var now: Date { Date() }
+struct SystemDateProvider: DateProviding {
+    var now: Date { Date() }
     
-    public init() {}
+    init() {}
 }

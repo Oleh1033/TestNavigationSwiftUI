@@ -10,50 +10,49 @@ import Observation
 
 @Observable
 @MainActor
-public final class InventoryViewModel {
-    public enum SortOption: String, CaseIterable, Identifiable {
+final class InventoryViewModel {
+    enum SortOption: String, CaseIterable, Identifiable {
         case endingSoonest = "Ending soonest"
         case lowestPrice = "Lowest price"
         case highestPrice = "Highest price"
         case lowestMileage = "Lowest mileage"
-        public var id: String { rawValue }
+        var id: String { rawValue }
     }
 
     private let service: VehicleServiceProtocol
     private let activity: any BidActivityStoring
-    nonisolated private let updateObserver: TaskReference = TaskReference()
+    private var updateVehicleTask: Task<Void, Never>?
 
-    public var vehicles: [Vehicle] = []
-    public var searchText: String = ""
-    public var selectedMakeFilter: String? = nil
-    public var selectedBodyStyleFilter: String? = nil
-    public var selectedStatusFilter: AuctionStatus? = nil
-    public var sortOption: SortOption = .endingSoonest
-    public var showSavedOnly: Bool = false
-    public var isLoading: Bool = false
-    public var errorMessage: String? = nil
+    var vehicles: [Vehicle] = []
+    var searchText: String = ""
+    var selectedMakeFilter: String? = nil
+    var selectedBodyStyleFilter: String? = nil
+    var selectedStatusFilter: AuctionStatus? = nil
+    var sortOption: SortOption = .endingSoonest
+    var showSavedOnly: Bool = false
+    var isLoading: Bool = false
+    var errorMessage: String? = nil
 
-    public init(activity: any BidActivityStoring, service: VehicleServiceProtocol) {
+    init(activity: any BidActivityStoring, service: VehicleServiceProtocol) {
         self.activity = activity
         self.service = service
         
-        let task = Task { [weak self] in
+        self.updateVehicleTask = Task { [weak self] in
             let stream = service.vehicleUpdates
             for await updatedVehicle in stream {
                 guard let self = self else { break }
                 self.updateVehicle(updatedVehicle)
             }
         }
-        self.updateObserver.set(task)
     }
 
-    deinit {
-        updateObserver.cancel()
+    isolated deinit {
+        updateVehicleTask?.cancel()
     }
 
     /// Builds the detail view model for a lot, injecting the same service and
     /// activity store this list uses — so the view never has to touch them.
-    public func makeDetailViewModel(for vehicle: Vehicle) -> VehicleDetailViewModel {
+    func makeDetailViewModel(for vehicle: Vehicle) -> VehicleDetailViewModel {
         VehicleDetailViewModel(vehicle: vehicle, activity: activity, service: service)
     }
 
@@ -61,25 +60,25 @@ public final class InventoryViewModel {
     // Views go through these instead of touching the store directly, so when
     // favoriting later needs a network call it becomes a localized change here.
 
-    public func isFavorite(_ id: UUID) -> Bool {
+    func isFavorite(_ id: UUID) -> Bool {
         activity.isFavorite(id)
     }
 
-    public func toggleFavorite(_ id: UUID) {
+    func toggleFavorite(_ id: UUID) {
         activity.toggleFavorite(id)
     }
 
-    public var favoritesCount: Int {
+    var favoritesCount: Int {
         activity.favoritesCount
     }
 
-    public func participation(for vehicle: Vehicle) -> BidParticipation? {
+    func participation(for vehicle: Vehicle) -> BidParticipation? {
         activity.participation(for: vehicle)
     }
 
     // MARK: - Actions
 
-    public func loadVehicles() async {
+    func loadVehicles() async {
         isLoading = true
         errorMessage = nil
         do {
@@ -97,7 +96,7 @@ public final class InventoryViewModel {
 
     // MARK: - Filtering Logic
 
-    public var filteredVehicles: [Vehicle] {
+    var filteredVehicles: [Vehicle] {
         vehicles.filter { vehicle in
             // Search text filter
             if !searchText.isEmpty {
@@ -137,7 +136,7 @@ public final class InventoryViewModel {
         .sorted(by: isOrderedBefore)
     }
 
-    public var filtersAreActive: Bool {
+    var filtersAreActive: Bool {
         selectedMakeFilter != nil ||
         selectedBodyStyleFilter != nil ||
         selectedStatusFilter != nil ||
@@ -145,7 +144,7 @@ public final class InventoryViewModel {
         !searchText.isEmpty
     }
 
-    public func clearFilters() {
+    func clearFilters() {
         selectedMakeFilter = nil
         selectedBodyStyleFilter = nil
         selectedStatusFilter = nil
@@ -184,16 +183,16 @@ public final class InventoryViewModel {
 
     // MARK: - Metadata for Filter UI Options
 
-    public var availableMakes: [String] {
+    var availableMakes: [String] {
         Array(Set(vehicles.map { $0.make })).sorted()
     }
 
-    public var availableBodyStyles: [String] {
+    var availableBodyStyles: [String] {
         Array(Set(vehicles.map { $0.bodyStyle.capitalized })).sorted()
     }
 
     /// Update a specific vehicle in the list if its bid has changed
-    public func updateVehicle(_ updatedVehicle: Vehicle) {
+    func updateVehicle(_ updatedVehicle: Vehicle) {
         if let index = vehicles.firstIndex(where: { $0.id == updatedVehicle.id }) {
             vehicles[index] = updatedVehicle
         }

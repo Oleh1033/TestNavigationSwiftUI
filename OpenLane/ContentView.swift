@@ -11,11 +11,11 @@ import SwiftUI
 /// then injects them down. Holding them in `@State` keeps them alive for the
 /// whole session.
 struct ContentView: View {
-    @State private var viewModel: InventoryViewModel
+    @State private var viewModel = InventoryViewModel(activity: BidActivityStore(), service: MockVehicleService.shared)
 
-    init() {
-        _viewModel = State(wrappedValue: InventoryViewModel(activity: BidActivityStore(), service: MockVehicleService.shared))
-    }
+//    init() {
+//        _viewModel = State(wrappedValue: InventoryViewModel(activity: BidActivityStore(), service: MockVehicleService.shared))
+//    }
 
     var body: some View {
         InventoryView(viewModel: viewModel)

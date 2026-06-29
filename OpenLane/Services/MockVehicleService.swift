@@ -7,14 +7,14 @@
 
 import Foundation
 
-public enum VehicleServiceError: LocalizedError {
+enum VehicleServiceError: LocalizedError {
     case jsonFileNotFound
     case vehicleNotFound
     case auctionNotActive
     case bidTooLow(minimum: Int)
     case buyNowUnavailable
 
-    public var errorDescription: String? {
+    var errorDescription: String? {
         switch self {
         case .jsonFileNotFound:
             return "The vehicle inventory database (vehicles.json) could not be found in the application bundle."
@@ -30,14 +30,14 @@ public enum VehicleServiceError: LocalizedError {
     }
 }
 
-public actor MockVehicleService: VehicleServiceProtocol {
-    public static let shared = MockVehicleService()
+actor MockVehicleService: VehicleServiceProtocol {
+    static let shared = MockVehicleService()
     
     private var vehicles: [Vehicle] = []
     private var isInitialized = false
     private var continuations: [UUID: AsyncStream<Vehicle>.Continuation] = [:]
 
-    public nonisolated var vehicleUpdates: AsyncStream<Vehicle> {
+    nonisolated var vehicleUpdates: AsyncStream<Vehicle> {
         AsyncStream { [weak self] continuation in
             let id = UUID()
             Task { [weak self] in
@@ -77,7 +77,7 @@ public actor MockVehicleService: VehicleServiceProtocol {
 
     private init() {}
 
-    public func fetchVehicles() async throws -> [Vehicle] {
+    func fetchVehicles() async throws -> [Vehicle] {
         // Simulate network latency (500ms) to demonstrate loading state in modern UI
         try await Task.sleep(for: .nanoseconds(500_000_000))
         
@@ -85,7 +85,7 @@ public actor MockVehicleService: VehicleServiceProtocol {
         return vehicles
     }
 
-    public func placeBid(vehicleId: UUID, amount: Int) async throws -> Vehicle {
+    func placeBid(vehicleId: UUID, amount: Int) async throws -> Vehicle {
         // Simulate network latency (300ms) for real-time bid processing
         try await Task.sleep(for: .nanoseconds(300_000_000))
         
@@ -120,7 +120,7 @@ public actor MockVehicleService: VehicleServiceProtocol {
         return updatedVehicle
     }
 
-    public func buyNow(vehicleId: UUID) async throws -> Vehicle {
+    func buyNow(vehicleId: UUID) async throws -> Vehicle {
         // Simulate network latency for the purchase request
         try await Task.sleep(for: .nanoseconds(300_000_000))
 
