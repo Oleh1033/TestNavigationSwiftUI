@@ -1,5 +1,5 @@
 //
-//  BidActivityStoring.swift
+//  BidActivityProtocol.swift
 //  OpenLane
 //
 //  Created by Antigravity on 2026-06-27.
@@ -22,7 +22,7 @@ enum BidParticipation: Equatable {
 /// Constrained to `Observable` because the conformer must drive SwiftUI updates
 /// when activity changes; `@MainActor` because it is UI-facing state.
 @MainActor
-protocol BidActivityStoring: AnyObject, Observable {
+protocol BidActivityProtocol: AnyObject, Observable {
     func recordBid(vehicleId: UUID, amount: Int)
     func recordPurchase(vehicleId: UUID, amount: Int)
     func participation(for vehicle: Vehicle) -> BidParticipation?

@@ -11,8 +11,11 @@ import Observation
 @Observable
 @MainActor
 final class VehicleDetailViewModel {
+
+    // MARK: - Stored Properties
+
     private let service: any VehicleServiceProtocol
-    private let activity: any BidActivityStoring
+    private let activity: any BidActivityProtocol
     private var updateVehicleTask: Task<Void, Never>?
 
     var vehicle: Vehicle
@@ -20,14 +23,29 @@ final class VehicleDetailViewModel {
     var isPlacingBid: Bool = false
     var bidErrorMessage: String? = nil
     var showSuccessMessage: Bool = false
-    
-    init(vehicle: Vehicle, activity: any BidActivityStoring, service: any VehicleServiceProtocol) {
+
+    // MARK: - Computed Properties
+
+    var minimumBid: Int {
+        vehicle.effectivePrice + AuctionRules.minimumBidIncrement
+    }
+
+    var isFavorite: Bool {
+        activity.isFavorite(vehicle.id)
+    }
+
+    var participation: BidParticipation? {
+        activity.participation(for: vehicle)
+    }
+
+    // MARK: - Init
+
+    init(vehicle: Vehicle, activity: any BidActivityProtocol, service: any VehicleServiceProtocol) {
         self.vehicle = vehicle
         self.activity = activity
         self.service = service
-        // Suggest a starting default bid one increment above the current price.
         self.bidAmountText = String(vehicle.effectivePrice + AuctionRules.minimumBidIncrement)
-        
+
         self.updateVehicleTask = Task { [weak self] in
             let stream = service.vehicleUpdates
             for await updatedVehicle in stream {
@@ -43,29 +61,12 @@ final class VehicleDetailViewModel {
         updateVehicleTask?.cancel()
     }
 
-    // MARK: - Derived UI State
-
-    /// The lowest amount the service will accept right now.
-    var minimumBid: Int {
-        vehicle.effectivePrice + AuctionRules.minimumBidIncrement
-    }
-
-    var isFavorite: Bool {
-        activity.isFavorite(vehicle.id)
-    }
+    // MARK: - Functions
 
     func toggleFavorite() {
         activity.toggleFavorite(vehicle.id)
     }
 
-    var participation: BidParticipation? {
-        activity.participation(for: vehicle)
-    }
-
-    // MARK: - Actions
-
-    /// Places the bid currently entered in `bidAmountText`.
-    /// - Returns: `true` when the bid was accepted by the service.
     @discardableResult
     func placeBid() async -> Bool {
         guard let amount = Int(bidAmountText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
@@ -81,13 +82,12 @@ final class VehicleDetailViewModel {
         return await submit(amount: amount)
     }
 
-    /// Buys the vehicle outright at its Buy Now price (allowed pre-sale too).
     @discardableResult
     func buyNow() async -> Bool {
         guard vehicle.buyNowPrice != nil else { return false }
         return await withBidState {
-            let updated = try await service.buyNow(vehicleId: vehicle.id)
-            activity.recordPurchase(vehicleId: updated.id, amount: updated.currentBid ?? 0)
+            let updated = try await self.service.buyNow(vehicleId: self.vehicle.id)
+            self.activity.recordPurchase(vehicleId: updated.id, amount: updated.currentBid ?? 0)
             return updated
         }
     }
@@ -101,9 +101,9 @@ final class VehicleDetailViewModel {
 
     private func submit(amount: Int) async -> Bool {
         await withBidState {
-            let updated = try await service.placeBid(vehicleId: vehicle.id, amount: amount)
+            let updated = try await self.service.placeBid(vehicleId: self.vehicle.id, amount: amount)
             self.bidAmountText = String(amount + AuctionRules.minimumBidIncrement)
-            activity.recordBid(vehicleId: updated.id, amount: updated.currentBid ?? amount)
+            self.activity.recordBid(vehicleId: updated.id, amount: updated.currentBid ?? amount)
             return updated
         }
     }

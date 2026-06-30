@@ -18,7 +18,7 @@ import Observation
 /// a real (or simulated) market exists.
 @Observable
 @MainActor
-final class BidActivityStore: BidActivityStoring {
+final class BidActivityStore: BidActivityProtocol {
     private(set) var myBids: [UUID: Int] = [:]
     private(set) var purchased: Set<UUID> = []
     private(set) var favorites: Set<UUID> = []

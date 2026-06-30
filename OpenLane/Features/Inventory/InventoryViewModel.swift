@@ -29,8 +29,10 @@ final class InventoryViewModel {
         }
     }
 
+    // MARK: - Stored Properties
+
     private let service: any VehicleServiceProtocol
-    private let activity: any BidActivityStoring
+    private let activity: any BidActivityProtocol
     private var updateVehicleTask: Task<Void, Never>?
 
     private(set) var vehicles: [Vehicle] = []
@@ -45,93 +47,11 @@ final class InventoryViewModel {
     private(set) var availableMakes: [String] = []
     private(set) var availableBodyStyles: [String] = []
 
-    init(activity: any BidActivityStoring, service: any VehicleServiceProtocol) {
-        self.activity = activity
-        self.service = service
-        
-        self.updateVehicleTask = Task { [weak self] in
-            let stream = service.vehicleUpdates
-            for await updatedVehicle in stream {
-                guard let self = self else { break }
-                self.updateVehicle(updatedVehicle)
-            }
-        }
-    }
-
-    isolated deinit {
-        updateVehicleTask?.cancel()
-    }
-
-    /// Builds the detail view model for a lot, injecting the same service and
-    /// activity store this list uses — so the view never has to touch them.
-    func makeDetailViewModel(for vehicle: Vehicle) -> VehicleDetailViewModel {
-        VehicleDetailViewModel(vehicle: vehicle, activity: activity, service: service)
-    }
-
-    // MARK: - Activity (favorites / my-bid state)
-    // Views go through these instead of touching the store directly, so when
-    // favoriting later needs a network call it becomes a localized change here.
-
-    func isFavorite(_ id: UUID) -> Bool {
-        activity.isFavorite(id)
-    }
-
-    func toggleFavorite(_ id: UUID) {
-        activity.toggleFavorite(id)
-    }
+    // MARK: - Computed Properties
 
     var favoritesCount: Int {
         activity.favoritesCount
     }
-
-    func participation(for vehicle: Vehicle) -> BidParticipation? {
-        activity.participation(for: vehicle)
-    }
-
-    // MARK: - Filter Actions
-
-    func statusFilterSelected(_ status: AuctionStatus?) {
-        selectedStatusFilter = status
-    }
-
-    func makeFilterSelected(_ make: String?) {
-        selectedMakeFilter = make
-    }
-
-    func bodyStyleFilterSelected(_ style: String?) {
-        selectedBodyStyleFilter = style
-    }
-
-    func savedOnlyToggled() {
-        showSavedOnly.toggle()
-    }
-
-    func sortOptionSelected(_ option: SortOption) {
-        sortOption = option
-    }
-
-    // MARK: - Actions
-
-    func loadVehicles() async {
-        isLoading = true
-        errorMessage = nil
-        do {
-            let loaded = try await service.fetchVehicles()
-            self.vehicles = loaded
-            self.availableMakes = Array(Set(loaded.map { $0.make })).sorted()
-            self.availableBodyStyles = Array(Set(loaded.map { $0.bodyStyle.capitalized })).sorted()
-        } catch is CancellationError {
-            // The task was cancelled (e.g. the view disappeared) — not a real
-            // failure, so don't surface it to the user.
-            isLoading = false
-            return
-        } catch {
-            self.errorMessage = error.localizedDescription
-        }
-        isLoading = false
-    }
-
-    // MARK: - Filtering Logic
 
     var filteredVehicles: [Vehicle] {
         vehicles.filter { vehicle in
@@ -164,6 +84,65 @@ final class InventoryViewModel {
         !searchText.isEmpty
     }
 
+    // MARK: - Init
+
+    init(activity: any BidActivityProtocol, service: any VehicleServiceProtocol) {
+        self.activity = activity
+        self.service = service
+
+        self.updateVehicleTask = Task { [weak self] in
+            let stream = service.vehicleUpdates
+            for await updatedVehicle in stream {
+                guard let self = self else { break }
+                self.updateVehicle(updatedVehicle)
+            }
+        }
+    }
+
+    isolated deinit {
+        updateVehicleTask?.cancel()
+    }
+
+    // MARK: - Functions
+
+    func makeDetailViewModel(for vehicle: Vehicle) -> VehicleDetailViewModel {
+        VehicleDetailViewModel(vehicle: vehicle, activity: activity, service: service)
+    }
+
+    func isFavorite(_ id: UUID) -> Bool {
+        activity.isFavorite(id)
+    }
+
+    func toggleFavorite(_ id: UUID) {
+        activity.toggleFavorite(id)
+    }
+
+    func participation(for vehicle: Vehicle) -> BidParticipation? {
+        activity.participation(for: vehicle)
+    }
+
+    // MARK: - Filter Actions
+
+    func statusFilterSelected(_ status: AuctionStatus?) {
+        selectedStatusFilter = status
+    }
+
+    func makeFilterSelected(_ make: String?) {
+        selectedMakeFilter = make
+    }
+
+    func bodyStyleFilterSelected(_ style: String?) {
+        selectedBodyStyleFilter = style
+    }
+
+    func savedOnlyToggled() {
+        showSavedOnly.toggle()
+    }
+
+    func sortOptionSelected(_ option: SortOption) {
+        sortOption = option
+    }
+
     func clearFilters() {
         selectedMakeFilter = nil
         selectedBodyStyleFilter = nil
@@ -172,10 +151,25 @@ final class InventoryViewModel {
         searchText = ""
     }
 
-    /// Sort comparator. "Ending soonest" groups live lots first (nearest end),
-    /// then upcoming (nearest start), then closed — which reads more naturally
-    /// than sorting purely by a raw end timestamp that buries live lots under
-    /// already-ended ones.
+    func loadVehicles() async {
+        isLoading = true
+        errorMessage = nil
+        do {
+            let loaded = try await service.fetchVehicles()
+            self.vehicles = loaded
+            self.availableMakes = Array(Set(loaded.map { $0.make })).sorted()
+            self.availableBodyStyles = Array(Set(loaded.map { $0.bodyStyle.capitalized })).sorted()
+        } catch is CancellationError {
+            isLoading = false
+            return
+        } catch {
+            self.errorMessage = error.localizedDescription
+        }
+        isLoading = false
+    }
+
+    // MARK: - Private
+
     private func isOrderedBefore(_ a: Vehicle, _ b: Vehicle) -> Bool {
         switch sortOption {
         case .endingSoonest:
@@ -196,7 +190,6 @@ final class InventoryViewModel {
         case .upcoming:
             return (1, vehicle.auctionStartDate.timeIntervalSinceReferenceDate)
         case .closed:
-            // Most recently ended first.
             return (2, -vehicle.auctionEndDate.timeIntervalSinceReferenceDate)
         }
     }
