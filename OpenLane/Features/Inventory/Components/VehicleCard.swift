@@ -12,25 +12,35 @@ struct VehicleCard: View {
     var participation: BidParticipation? = nil
 
     var body: some View {
-        // LazyVStack keeps only ~3-5 visible cards alive, so 1-second ticks are cheap.
         TimelineView(.periodic(from: .now, by: 1.0)) { _ in
             let date = Date()
             let status = vehicle.auctionStatus(at: date)
             let isBuyNowAvailable = vehicle.isBuyNowAvailable(at: date)
 
             HStack(spacing: 0) {
-                imageColumn(status: status)
-                contentColumn(status: status, isBuyNowAvailable: isBuyNowAvailable, date: date)
+                VehicleCardImageColumn(vehicle: vehicle, status: status)
+                VehicleCardContentColumn(
+                    vehicle: vehicle,
+                    participation: participation,
+                    status: status,
+                    isBuyNowAvailable: isBuyNowAvailable,
+                    date: date
+                )
             }
             .background(Color(uiColor: .secondarySystemGroupedBackground))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .shadow(color: .black.opacity(0.06), radius: 4, x: 0, y: 2)
         }
     }
+}
 
-    // MARK: - Image column
+// MARK: - Image Column
 
-    private func imageColumn(status: AuctionStatus) -> some View {
+private struct VehicleCardImageColumn: View {
+    let vehicle: Vehicle
+    let status: AuctionStatus
+
+    var body: some View {
         ZStack(alignment: .topLeading) {
             CachedAsyncImage(url: URL(string: vehicle.images.first ?? "")) { image in
                 image
@@ -53,19 +63,55 @@ struct VehicleCard: View {
                     .padding(6)
                 Spacer()
                 if status != .closed {
-                    timerPill(for: status)
+                    VehicleCardTimerPill(vehicle: vehicle, status: status)
                         .padding(6)
                 }
             }
         }
         .frame(width: 110)
     }
+}
 
-    // MARK: - Content column
+// MARK: - Timer Pill
 
-    private func contentColumn(status: AuctionStatus, isBuyNowAvailable: Bool, date: Date) -> some View {
+private struct VehicleCardTimerPill: View {
+    let vehicle: Vehicle
+    let status: AuctionStatus
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: status == .live ? "timer" : "calendar")
+                .font(.caption2)
+            if status == .live {
+                Text(vehicle.auctionEndDate, style: .timer)
+                    .font(.caption2)
+                    .monospacedDigit()
+            } else {
+                Text(vehicle.auctionStartDate, style: .relative)
+                    .font(.caption2)
+            }
+        }
+        .fontWeight(.semibold)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(.black.opacity(0.6))
+        .clipShape(Capsule())
+    }
+}
+
+// MARK: - Content Column
+
+private struct VehicleCardContentColumn: View {
+    let vehicle: Vehicle
+    let participation: BidParticipation?
+    let status: AuctionStatus
+    let isBuyNowAvailable: Bool
+    let date: Date
+
+    var body: some View {
         let hasActivity = participation != nil || vehicle.reserveState(at: date) != nil
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(vehicle.displayTitle)
                 .font(.subheadline)
                 .fontWeight(.bold)
@@ -105,7 +151,6 @@ struct VehicleCard: View {
 
             Spacer(minLength: 7)
 
-            // Price + bids
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(priceLabel(for: status))
@@ -146,32 +191,6 @@ struct VehicleCard: View {
         .padding(.vertical, 9)
     }
 
-    // MARK: - Timer pill overlay
-
-    @ViewBuilder
-    private func timerPill(for status: AuctionStatus) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: status == .live ? "timer" : "calendar")
-                .font(.caption2)
-            if status == .live {
-                Text(vehicle.auctionEndDate, style: .timer)
-                    .font(.caption2)
-                    .monospacedDigit()
-            } else {
-                Text(vehicle.auctionStartDate, style: .relative)
-                    .font(.caption2)
-            }
-        }
-        .fontWeight(.semibold)
-        .foregroundStyle(.white)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(.black.opacity(0.6))
-        .clipShape(Capsule())
-    }
-
-    // MARK: - Helpers
-
     private func priceColor(for status: AuctionStatus) -> Color {
         switch status {
         case .live:     return .primary
@@ -181,15 +200,14 @@ struct VehicleCard: View {
     }
 
     private func priceLabel(for status: AuctionStatus) -> String {
-        if status == .closed { return "Final Bid" }
-        return vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"
+        if status == .closed { return String(localized: "Final Bid") }
+        return vehicle.currentBid != nil ? String(localized: "Current Bid") : String(localized: "Starting Bid")
     }
 }
 
 #Preview {
     ScrollView {
         LazyVStack(spacing: 12) {
-            // Live with bid + participation
             VehicleCard(vehicle: Vehicle(
                 id: UUID(), vin: "TEST12345678", year: 2025, make: "Mazda", model: "CX-5",
                 trim: "Turbo", bodyStyle: "SUV", exteriorColor: "Blue", interiorColor: "Light Grey",
@@ -204,7 +222,6 @@ struct VehicleCard: View {
                 auctionEndDate: Date().addingTimeInterval(5400)
             ), participation: .highBid(21000))
 
-            // Upcoming, no bids
             VehicleCard(vehicle: Vehicle(
                 id: UUID(), vin: "UPCOMING12345", year: 2023, make: "BMW", model: "X5",
                 trim: "xDrive40i", bodyStyle: "SUV", exteriorColor: "Black", interiorColor: "Tan",
@@ -218,7 +235,6 @@ struct VehicleCard: View {
                 auctionEndDate: Date().addingTimeInterval(7200 + 3600 * 14)
             ))
 
-            // Closed
             VehicleCard(vehicle: Vehicle(
                 id: UUID(), vin: "CLOSED9999999", year: 2021, make: "Ford", model: "F-150",
                 trim: "XLT", bodyStyle: "Truck", exteriorColor: "Silver", interiorColor: "Grey",

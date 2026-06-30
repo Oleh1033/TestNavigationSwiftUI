@@ -14,14 +14,17 @@ struct BidSheetView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                // Background color
                 Color(uiColor: .systemBackground)
                     .ignoresSafeArea()
 
                 if viewModel.showSuccessMessage {
-                    successOverlay
+                    BidSuccessOverlay(vehicle: viewModel.vehicle)
                 } else {
-                    bidEntryForm
+                    BidEntryForm(
+                        viewModel: viewModel,
+                        onSubmitBid: { await submitBid() },
+                        onBuyNow: { await performBuyNow() }
+                    )
                 }
             }
             .navigationTitle("Place Bid")
@@ -29,10 +32,8 @@ struct BidSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if !viewModel.showSuccessMessage {
-                        Button("Cancel") {
-                            dismiss()
-                        }
-                        .disabled(viewModel.isPlacingBid)
+                        Button("Cancel") { dismiss() }
+                            .disabled(viewModel.isPlacingBid)
                     }
                 }
             }
@@ -41,16 +42,41 @@ struct BidSheetView: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// Bidding is only possible on a live auction; upcoming auctions only offer Buy Now.
+    private func submitBid() async {
+        if await viewModel.placeBid() { await handleSuccess() }
+    }
+
+    private func performBuyNow() async {
+        if await viewModel.buyNow() { await handleSuccess() }
+    }
+
+    private func handleSuccess() async {
+        triggerNotificationHaptic(type: .success)
+        try? await Task.sleep(for: .seconds(1.8))
+        dismiss()
+    }
+
+    private func triggerNotificationHaptic(type: UINotificationFeedbackGenerator.FeedbackType) {
+        let generator = UINotificationFeedbackGenerator()
+        generator.prepare()
+        generator.notificationOccurred(type)
+    }
+}
+
+// MARK: - Bid Entry Form
+
+private struct BidEntryForm: View {
+    @Bindable var viewModel: VehicleDetailViewModel
+    let onSubmitBid: () async -> Void
+    let onBuyNow: () async -> Void
+
     private var canBid: Bool {
         viewModel.vehicle.auctionStatus == .live
     }
 
-    // MARK: - Bid Entry Form
-    private var bidEntryForm: some View {
+    var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                // Price Display
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Current Price")
@@ -77,11 +103,15 @@ struct BidSheetView: View {
                 .padding(.horizontal)
                 .padding(.top, 10)
 
-                // Reserve status
-                reserveStatusRow
+                if viewModel.vehicle.reserveState != nil {
+                    HStack {
+                        ReserveStatusLabel(vehicle: viewModel.vehicle)
+                        Spacer()
+                    }
+                    .padding(.horizontal)
+                }
 
                 if canBid {
-                    // Custom Bid Field
                     HStack {
                         Text("$")
                             .font(.largeTitle)
@@ -98,15 +128,13 @@ struct BidSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .padding(.horizontal)
 
-                    // Preset Bid Increments
                     HStack(spacing: 12) {
-                        incrementButton(amount: 100)
-                        incrementButton(amount: 500)
-                        incrementButton(amount: 1000)
+                        BidIncrementButton(amount: 100) { viewModel.incrementBid(by: 100) }
+                        BidIncrementButton(amount: 500) { viewModel.incrementBid(by: 500) }
+                        BidIncrementButton(amount: 1000) { viewModel.incrementBid(by: 1000) }
                     }
                     .padding(.horizontal)
                 } else {
-                    // Upcoming auction: bidding not open yet, only Buy Now.
                     HStack(spacing: 8) {
                         Image(systemName: "calendar")
                             .foregroundStyle(.blue)
@@ -120,7 +148,6 @@ struct BidSheetView: View {
                     .padding(.horizontal)
                 }
 
-                // Inline error message
                 if let errorMsg = viewModel.bidErrorMessage {
                     Text(errorMsg)
                         .font(.caption)
@@ -130,12 +157,11 @@ struct BidSheetView: View {
                         .multilineTextAlignment(.center)
                 }
 
-                // Submit Button (live auctions only)
                 if canBid {
-                    Button(action: {
+                    Button {
                         triggerHaptic(style: .medium)
-                        Task { await submitBid() }
-                    }) {
+                        Task { await onSubmitBid() }
+                    } label: {
                         HStack {
                             if viewModel.isPlacingBid {
                                 ProgressView()
@@ -156,12 +182,11 @@ struct BidSheetView: View {
                     .padding(.horizontal)
                 }
 
-                // Buy Now option
                 if viewModel.vehicle.isBuyNowAvailable, let buyNowPrice = viewModel.vehicle.buyNowPrice {
-                    Button(action: {
+                    Button {
                         triggerHaptic(style: .medium)
-                        Task { await performBuyNow() }
-                    }) {
+                        Task { await onBuyNow() }
+                    } label: {
                         Text("Buy Now for \(viewModel.vehicle.formattedPrice(buyNowPrice))")
                             .font(.headline)
                             .fontWeight(.bold)
@@ -183,22 +208,21 @@ struct BidSheetView: View {
         }
     }
 
-    @ViewBuilder
-    private var reserveStatusRow: some View {
-        if viewModel.vehicle.reserveState != nil {
-            HStack {
-                ReserveStatusLabel(vehicle: viewModel.vehicle)
-                Spacer()
-            }
-            .padding(.horizontal)
-        }
+    private func triggerHaptic(style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred()
     }
+}
 
-    private func incrementButton(amount: Int) -> some View {
-        Button(action: {
-            viewModel.incrementBid(by: amount)
-            triggerHaptic(style: .light)
-        }) {
+// MARK: - Bid Increment Button
+
+private struct BidIncrementButton: View {
+    let amount: Int
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
             Text("+\(amount.formatted(.currency(code: "USD").precision(.fractionLength(0))))")
                 .font(.subheadline)
                 .fontWeight(.semibold)
@@ -209,9 +233,14 @@ struct BidSheetView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
+}
 
-    // MARK: - Success Overlay
-    private var successOverlay: some View {
+// MARK: - Success Overlay
+
+private struct BidSuccessOverlay: View {
+    let vehicle: Vehicle
+
+    var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 70))
@@ -226,43 +255,11 @@ struct BidSheetView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            Text(viewModel.vehicle.formattedPrice(viewModel.vehicle.currentBid ?? 0))
+            Text(vehicle.formattedPrice(vehicle.currentBid ?? 0))
                 .font(.title)
                 .fontWeight(.bold)
                 .foregroundStyle(.green)
         }
         .padding()
-    }
-
-    // MARK: - Bid Submission
-
-    private func submitBid() async {
-        // The view model records my bid in the activity store internally.
-        if await viewModel.placeBid() { await handleSuccess() }
-    }
-
-    private func performBuyNow() async {
-        if await viewModel.buyNow() { await handleSuccess() }
-    }
-
-    private func handleSuccess() async {
-        triggerNotificationHaptic(type: .success)
-        // Briefly show the success state, then dismiss. Cancellation-aware:
-        // if the sheet is torn down first, the sleep simply returns.
-        try? await Task.sleep(for: .seconds(1.8))
-        dismiss()
-    }
-
-    // MARK: - Haptics Helper
-    private func triggerHaptic(style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        let generator = UIImpactFeedbackGenerator(style: style)
-        generator.prepare()
-        generator.impactOccurred()
-    }
-
-    private func triggerNotificationHaptic(type: UINotificationFeedbackGenerator.FeedbackType) {
-        let generator = UINotificationFeedbackGenerator()
-        generator.prepare()
-        generator.notificationOccurred(type)
     }
 }

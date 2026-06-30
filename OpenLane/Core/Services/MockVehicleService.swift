@@ -17,15 +17,15 @@ enum VehicleServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .jsonFileNotFound:
-            return "The vehicle inventory database (vehicles.json) could not be found in the application bundle."
+            return String(localized: "The vehicle inventory database (vehicles.json) could not be found in the application bundle.")
         case .vehicleNotFound:
-            return "The requested vehicle could not be found."
+            return String(localized: "The requested vehicle could not be found.")
         case .auctionNotActive:
-            return "Bidding is closed. Bids can only be placed on active (Live Now) auctions."
+            return String(localized: "Bidding is closed. Bids can only be placed on active (Live Now) auctions.")
         case .bidTooLow(let minimum):
-            return "Bid too low! You must place a bid of at least $\(minimum.formatted())."
+            return String(localized: "Bid too low! You must place a bid of at least $\(minimum.formatted()).")
         case .buyNowUnavailable:
-            return "Buy Now is no longer available for this vehicle."
+            return String(localized: "Buy Now is no longer available for this vehicle.")
         }
     }
 }
@@ -73,16 +73,20 @@ actor MockVehicleService: VehicleServiceProtocol {
         return formatter
     }()
 
-    init() {}
+    private let clock: any Clock<Duration>
+
+    init(clock: any Clock<Duration> = ContinuousClock()) {
+        self.clock = clock
+    }
 
     func fetchVehicles() async throws -> [Vehicle] {
-        try await Task.sleep(for: .nanoseconds(500_000_000))
+        try await clock.sleep(for: .milliseconds(500))
         try await loadDataIfNeeded()
         return vehicles
     }
 
     func placeBid(vehicleId: UUID, amount: Int) async throws -> Vehicle {
-        try await Task.sleep(for: .nanoseconds(300_000_000))
+        try await clock.sleep(for: .milliseconds(300))
         try await loadDataIfNeeded()
 
         guard let index = vehicles.firstIndex(where: { $0.id == vehicleId }) else {
@@ -115,7 +119,7 @@ actor MockVehicleService: VehicleServiceProtocol {
     }
 
     func buyNow(vehicleId: UUID) async throws -> Vehicle {
-        try await Task.sleep(for: .nanoseconds(300_000_000))
+        try await clock.sleep(for: .milliseconds(300))
         try await loadDataIfNeeded()
 
         guard let index = vehicles.firstIndex(where: { $0.id == vehicleId }) else {

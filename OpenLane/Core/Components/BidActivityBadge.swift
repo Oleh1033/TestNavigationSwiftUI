@@ -34,9 +34,9 @@ struct BidActivityBadge: View {
 
     private var label: String {
         switch participation {
-        case .highBid(let amount): return "High bid · \(Self.money(amount))"
-        case .outbid(let amount): return "Outbid · \(Self.money(amount))"
-        case .purchased: return "Purchased"
+        case .highBid(let amount): return compact ? String(localized: "High Bid") : String(localized: "High bid · \(Self.money(amount))")
+        case .outbid(let amount):  return compact ? String(localized: "Outbid")   : String(localized: "Outbid · \(Self.money(amount))")
+        case .purchased:           return String(localized: "Purchased")
         }
     }
 

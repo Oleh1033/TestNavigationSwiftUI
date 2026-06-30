@@ -11,6 +11,7 @@ import Testing
 
 @MainActor
 @Suite struct InventoryViewModelTests {
+
     @Test func loadVehicles_success_populatesAndClearsLoading() async {
         let fake = FakeVehicleService(fetch: .success([.make(make: "Mazda"), .make(make: "Honda")]))
         let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
@@ -43,9 +44,7 @@ import Testing
     }
 
     @Test func search_filtersByMake() async {
-        let fake = FakeVehicleService(fetch: .success([.make(make: "Mazda"), .make(make: "Honda")]))
-        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
-        await vm.loadVehicles()
+        let vm = await makeLoadedVM(vehicles: [.make(make: "Mazda"), .make(make: "Honda")])
 
         vm.searchText = "honda"
 
@@ -54,29 +53,25 @@ import Testing
     }
 
     @Test func statusFilter_keepsOnlyMatchingStatus() async {
-        let fake = FakeVehicleService(fetch: .success([
+        let vm = await makeLoadedVM(vehicles: [
             .make(auctionStart: TestDates.upcoming),
             .make(auctionStart: TestDates.closed)
-        ]))
-        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
-        await vm.loadVehicles()
+        ])
 
-        vm.selectedStatusFilter = .closed
+        vm.statusFilterSelected(.closed)
 
         #expect(vm.filteredVehicles.count == 1)
         #expect(vm.filteredVehicles.first?.auctionStatus == .closed)
     }
 
     @Test func sort_lowestPrice_ordersAscending() async {
-        let fake = FakeVehicleService(fetch: .success([
+        let vm = await makeLoadedVM(vehicles: [
             .make(startingBid: 5_000),
             .make(startingBid: 1_000),
             .make(startingBid: 3_000)
-        ]))
-        let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
-        await vm.loadVehicles()
+        ])
 
-        vm.sortOption = .lowestPrice
+        vm.sortOptionSelected(.lowestPrice)
 
         #expect(vm.filteredVehicles.map(\.effectivePrice) == [1_000, 3_000, 5_000])
     }
@@ -91,4 +86,13 @@ import Testing
         #expect(vm.isFavorite(id) == true)
         #expect(vm.favoritesCount == 1)
     }
+}
+
+// MARK: - Helpers
+
+private func makeLoadedVM(vehicles: [Vehicle]) async -> InventoryViewModel {
+    let fake = FakeVehicleService(fetch: .success(vehicles))
+    let vm = InventoryViewModel(activity: BidActivityStore(), service: fake)
+    await vm.loadVehicles()
+    return vm
 }

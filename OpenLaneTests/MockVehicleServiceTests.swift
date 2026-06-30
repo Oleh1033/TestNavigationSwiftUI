@@ -11,11 +11,11 @@ import Testing
 
 @Suite struct MockVehicleServiceTests {
     @Test func fetch_loadsInventory_andUpcomingLotsHaveNoBids() async throws {
-        let vehicles = try await MockVehicleService.shared.fetchVehicles()
+        let service = MockVehicleService(clock: ImmediateClock())
+        let vehicles = try await service.fetchVehicles()
 
         #expect(vehicles.isEmpty == false)
 
-        // An auction that hasn't opened can't have bids — the service resets them.
         for vehicle in vehicles where vehicle.auctionStatus == .upcoming {
             #expect(vehicle.currentBid == nil)
             #expect(vehicle.bidCount == 0)

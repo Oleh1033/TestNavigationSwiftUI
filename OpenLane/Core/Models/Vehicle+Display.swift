@@ -39,11 +39,11 @@ extension Vehicle {
 
     func reserveStatusText(at date: Date) -> String {
         switch reserveState(at: date) {
-        case .met:          return "Reserve met"
-        case .notMet:       return "Reserve not met"
+        case .met:          return String(localized: "Reserve met")
+        case .notMet:       return String(localized: "Reserve not met")
         case .notMetClosed: return currentBid != nil
-                                ? "Did not meet reserve · pending seller approval"
-                                : "Did not meet reserve"
+                                ? String(localized: "Did not meet reserve · pending seller approval")
+                                : String(localized: "Did not meet reserve")
         case .none:         return ""
         }
     }

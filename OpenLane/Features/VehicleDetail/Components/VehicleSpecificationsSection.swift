@@ -17,14 +17,14 @@ struct VehicleSpecificationsSection: View {
                 .foregroundStyle(.primary)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
-                specItem(label: "Engine",        value: vehicle.engine,                    icon: "engine.combustion")
-                specItem(label: "Transmission",  value: vehicle.transmission.capitalized,  icon: "gearshape")
-                specItem(label: "Drivetrain",    value: vehicle.drivetrain,                icon: "point.topleft.down.to.point.bottomright.curvepath")
-                specItem(label: "Fuel Type",     value: vehicle.fuelType.capitalized,      icon: "fuelpump")
-                specItem(label: "Title Status",  value: vehicle.titleStatus.capitalized,   icon: "doc.text")
-                specItem(label: "Exterior",      value: vehicle.exteriorColor,             icon: "paintpalette")
-                specItem(label: "Interior",      value: vehicle.interiorColor,             icon: "paintpalette.fill")
-                specItem(label: "VIN",           value: vehicle.vin,                       icon: "number")
+                SpecItem(label: "Engine",        value: vehicle.engine,                   icon: "engine.combustion")
+                SpecItem(label: "Transmission",  value: vehicle.transmission.capitalized, icon: "gearshape")
+                SpecItem(label: "Drivetrain",    value: vehicle.drivetrain,               icon: "point.topleft.down.to.point.bottomright.curvepath")
+                SpecItem(label: "Fuel Type",     value: vehicle.fuelType.capitalized,     icon: "fuelpump")
+                SpecItem(label: "Title Status",  value: vehicle.titleStatus.capitalized,  icon: "doc.text")
+                SpecItem(label: "Exterior",      value: vehicle.exteriorColor,            icon: "paintpalette")
+                SpecItem(label: "Interior",      value: vehicle.interiorColor,            icon: "paintpalette.fill")
+                SpecItem(label: "VIN",           value: vehicle.vin,                      icon: "number")
             }
 
             Button {
@@ -43,8 +43,16 @@ struct VehicleSpecificationsSection: View {
             .padding(.top, 4)
         }
     }
+}
 
-    private func specItem(label: String, value: String, icon: String) -> some View {
+// MARK: - Spec Item
+
+private struct SpecItem: View {
+    let label: String
+    let value: String
+    let icon: String
+
+    var body: some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.title3)

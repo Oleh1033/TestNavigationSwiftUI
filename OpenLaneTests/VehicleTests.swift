@@ -9,8 +9,12 @@ import Testing
 @testable import OpenLane
 
 @Suite struct VehicleTests {
-    @Test func effectivePrice_prefersCurrentBidOverStarting() {
+
+    @Test func effectivePrice_usesStartingBid_whenNoBids() {
         #expect(Vehicle.make(startingBid: 1_000, currentBid: nil).effectivePrice == 1_000)
+    }
+
+    @Test func effectivePrice_usesCurrentBid_whenBidExists() {
         #expect(Vehicle.make(startingBid: 1_000, currentBid: 1_500).effectivePrice == 1_500)
     }
 

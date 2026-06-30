@@ -8,6 +8,17 @@
 import Foundation
 @testable import OpenLane
 
+/// A `Clock` that executes `sleep` calls instantly — no real time elapses.
+/// Use in tests instead of `ContinuousClock` to keep the suite fast.
+struct ImmediateClock: Clock {
+    typealias Duration = Swift.Duration
+    typealias Instant = ContinuousClock.Instant
+
+    var now: Instant { ContinuousClock().now }
+    var minimumResolution: Duration { .zero }
+    func sleep(until deadline: Instant, tolerance: Duration?) async throws {}
+}
+
 /// Controls what the fake service returns from `fetchVehicles()`.
 enum FetchOutcome: Sendable {
     case success([Vehicle])

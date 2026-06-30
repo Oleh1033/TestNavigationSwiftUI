@@ -70,12 +70,12 @@ final class VehicleDetailViewModel {
     @discardableResult
     func placeBid() async -> Bool {
         guard let amount = Int(bidAmountText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            bidErrorMessage = "Please enter a valid whole number for your bid."
+            bidErrorMessage = String(localized: "Please enter a valid whole number for your bid.")
             return false
         }
 
         guard amount >= minimumBid else {
-            bidErrorMessage = "Your bid must be at least \(vehicle.formattedPrice(minimumBid))."
+            bidErrorMessage = String(localized: "Your bid must be at least \(vehicle.formattedPrice(minimumBid)).")
             return false
         }
 

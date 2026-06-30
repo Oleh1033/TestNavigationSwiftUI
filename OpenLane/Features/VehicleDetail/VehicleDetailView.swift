@@ -288,15 +288,15 @@ private struct VehicleDetailBottomBar: View {
     }
 
     private func bidLabel(for status: AuctionStatus) -> String {
-        if status == .closed { return "Final Bid" }
-        return vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"
+        if status == .closed { return String(localized: "Final Bid") }
+        return vehicle.currentBid != nil ? String(localized: "Current Bid") : String(localized: "Starting Bid")
     }
 
     private func bidButtonTitle(for status: AuctionStatus, isBuyNowAvailable: Bool) -> String {
         switch status {
-        case .live:     return "Place Bid"
-        case .upcoming: return isBuyNowAvailable ? "Buy Now" : "Starts Soon"
-        case .closed:   return "Auction Closed"
+        case .live:     return String(localized: "Place Bid")
+        case .upcoming: return isBuyNowAvailable ? String(localized: "Buy Now") : String(localized: "Starts Soon")
+        case .closed:   return String(localized: "Auction Closed")
         }
     }
 
