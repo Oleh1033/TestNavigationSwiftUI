@@ -84,9 +84,9 @@ struct VehicleCard: View {
                 HStack(spacing: 4) {
                     Label(vehicle.formattedOdometer, systemImage: "speedometer")
                     Text("·").foregroundStyle(.tertiary)
-                    Label(vehicle.displayLocation, systemImage: "mappin.and.ellipse")
-                        .lineLimit(1)
+                    Text(vehicle.displayLocation)
                 }
+                .lineLimit(1)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 

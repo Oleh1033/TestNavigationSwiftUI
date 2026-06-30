@@ -205,38 +205,9 @@ struct Vehicle: Decodable, Identifiable, Hashable, Sendable {
         self.auctionEndDate = decAuctionStart
     }
 
-    // MARK: - UI Helpers
-
-    var displayTitle: String {
-        "\(year) \(make) \(model)"
-    }
-
-    var displaySubtitle: String {
-        "\(trim) • \(bodyStyle.capitalized)"
-    }
-
-    var formattedOdometer: String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        let formattedNumber = formatter.string(from: NSNumber(value: odometerKm)) ?? "\(odometerKm)"
-        return "\(formattedNumber) km"
-    }
-
-    var formattedGrade: String {
-        String(format: "%.1f", conditionGrade)
-    }
-
-    var displayLocation: String {
-        "\(city), \(province)"
-    }
-
     /// The price a buyer currently has to beat.
     var effectivePrice: Int {
         currentBid ?? startingBid
-    }
-
-    func formattedPrice(_ value: Int) -> String {
-        value.formatted(.currency(code: "USD").precision(.fractionLength(0)))
     }
 
     // MARK: - Reserve / Buy Now
@@ -269,26 +240,6 @@ struct Vehicle: Decodable, Identifiable, Hashable, Sendable {
             return .notMetClosed
         }
         return bidCount > 0 ? .notMet : nil
-    }
-
-    nonisolated var reserveStatusText: String {
-        reserveStatusText(at: Date())
-    }
-
-    func reserveStatusText(at date: Date) -> String {
-        switch reserveState(at: date) {
-        case .met:
-            return "Reserve met"
-        case .notMet:
-            return "Reserve not met"
-        case .notMetClosed:
-            // If there was a high bid, the lot goes to the seller for approval;
-            // otherwise it simply didn't sell.
-            return currentBid != nil ? "Did not meet reserve · pending seller approval"
-                                     : "Did not meet reserve"
-        case .none:
-            return ""
-        }
     }
 
     var hasBuyNow: Bool { buyNowPrice != nil }

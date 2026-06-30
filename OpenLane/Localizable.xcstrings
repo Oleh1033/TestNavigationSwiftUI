@@ -64,10 +64,10 @@
     "Copy VIN to Clipboard" : {
 
     },
-    "Current Bid" : {
+    "Current Price" : {
 
     },
-    "Current Price" : {
+    "Ending soonest" : {
 
     },
     "Enter Bid" : {
@@ -76,16 +76,22 @@
     "Failed to load inventory" : {
 
     },
-    "Final Bid" : {
+    "Grade / 5.0" : {
 
     },
-    "Grade / 5.0" : {
+    "Highest price" : {
 
     },
     "Loading auction inventory..." : {
 
     },
     "Lot %@" : {
+
+    },
+    "Lowest mileage" : {
+
+    },
+    "Lowest price" : {
 
     },
     "Minimum Bid Required" : {
@@ -145,13 +151,10 @@
     "Skip the bidding and purchase outright." : {
 
     },
-    "Sort: %@" : {
+    "Sort" : {
 
     },
     "Specifications" : {
-
-    },
-    "Starting Bid" : {
 
     },
     "Submit Bid" : {

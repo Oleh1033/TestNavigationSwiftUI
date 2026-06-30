@@ -31,8 +31,6 @@ enum VehicleServiceError: LocalizedError {
 }
 
 actor MockVehicleService: VehicleServiceProtocol {
-    static let shared = MockVehicleService()
-    
     private var vehicles: [Vehicle] = []
     private var isInitialized = false
     private var continuations: [UUID: AsyncStream<Vehicle>.Continuation] = [:]
@@ -75,21 +73,17 @@ actor MockVehicleService: VehicleServiceProtocol {
         return formatter
     }()
 
-    private init() {}
+    init() {}
 
     func fetchVehicles() async throws -> [Vehicle] {
-        // Simulate network latency (500ms) to demonstrate loading state in modern UI
         try await Task.sleep(for: .nanoseconds(500_000_000))
-        
-        try loadDataIfNeeded()
+        try await loadDataIfNeeded()
         return vehicles
     }
 
     func placeBid(vehicleId: UUID, amount: Int) async throws -> Vehicle {
-        // Simulate network latency (300ms) for real-time bid processing
         try await Task.sleep(for: .nanoseconds(300_000_000))
-        
-        try loadDataIfNeeded()
+        try await loadDataIfNeeded()
 
         guard let index = vehicles.firstIndex(where: { $0.id == vehicleId }) else {
             throw VehicleServiceError.vehicleNotFound
@@ -121,10 +115,8 @@ actor MockVehicleService: VehicleServiceProtocol {
     }
 
     func buyNow(vehicleId: UUID) async throws -> Vehicle {
-        // Simulate network latency for the purchase request
         try await Task.sleep(for: .nanoseconds(300_000_000))
-
-        try loadDataIfNeeded()
+        try await loadDataIfNeeded()
 
         guard let index = vehicles.firstIndex(where: { $0.id == vehicleId }) else {
             throw VehicleServiceError.vehicleNotFound
@@ -147,18 +139,16 @@ actor MockVehicleService: VehicleServiceProtocol {
         return updatedVehicle
     }
 
-    private func loadDataIfNeeded() throws {
+    private func loadDataIfNeeded() async throws {
         guard !isInitialized else { return }
-
-        // Load the vehicles.json file from the application bundle
         guard let url = Bundle.main.url(forResource: "vehicles", withExtension: "json") else {
             throw VehicleServiceError.jsonFileNotFound
         }
-
-        let data = try Data(contentsOf: url)
+        let data = try await Task.detached(priority: .utility) {
+            try Data(contentsOf: url)
+        }.value
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .formatted(Self.auctionDateFormatter)
-
         let decodedVehicles = try decoder.decode([Vehicle].self, from: data)
         self.vehicles = decodedVehicles.map { VehicleMapper.map($0) }
         self.isInitialized = true

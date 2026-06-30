@@ -16,53 +16,43 @@ struct VehicleDetailView: View {
     }
 
     var body: some View {
-        // Detail view shows a single vehicle, so a 1-second tick is cheap.
-        // .explicit would fire once at the boundary and risk missing it by milliseconds,
-        // leaving the timer counting up with a stale .live status.
         TimelineView(.periodic(from: .now, by: 1.0)) { _ in
             let date = Date()
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        // MARK: - Image Gallery Carousel
                         VehicleImageCarousel(images: viewModel.vehicle.images)
                             .frame(height: 250)
 
                         VStack(alignment: .leading, spacing: 20) {
-                            // MARK: - Title & Basic Stats
-                            titleHeader(at: date)
+                            VehicleDetailTitleHeader(vehicle: viewModel.vehicle, date: date)
 
                             Divider()
 
-                            // MARK: - Auction Timer Banner
-                            auctionTimerBanner(at: date)
+                            VehicleAuctionTimerBanner(vehicle: viewModel.vehicle, date: date)
 
-                            // MARK: - Buy Now Banner
-                            buyNowBanner(at: date)
+                            VehicleBuyNowBanner(vehicle: viewModel.vehicle, date: date)
 
-                            // MARK: - Key Specifications
                             VehicleSpecificationsSection(vehicle: viewModel.vehicle)
-
-                            // MARK: - Condition Details
                             VehicleConditionCard(vehicle: viewModel.vehicle)
-
-                            // MARK: - Damage Notes
                             VehicleDamageNotesSection(vehicle: viewModel.vehicle)
-
-                            // MARK: - Dealership Info
-                            dealershipSection
+                            VehicleDealershipSection(vehicle: viewModel.vehicle)
                         }
                         .padding(.horizontal)
                     }
                     .padding(.bottom, 32)
                 }
 
-                // MARK: - Sticky Bottom Action Bar
-                bottomActionBar(at: date)
+                VehicleDetailBottomBar(
+                    vehicle: viewModel.vehicle,
+                    date: date,
+                    participation: viewModel.participation,
+                    showBidSheet: $showBidSheet
+                )
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarRole(.editor) // Hides "Back" text in iOS 16+ for cleaner title
+        .toolbarRole(.editor)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 FavoriteButton(isFavorite: viewModel.isFavorite) {
@@ -74,63 +64,76 @@ struct VehicleDetailView: View {
             BidSheetView(viewModel: viewModel)
         }
     }
+}
 
-    // MARK: - Title Header
-    private func titleHeader(at date: Date) -> some View {
+// MARK: - Title Header
+
+private struct VehicleDetailTitleHeader: View {
+    let vehicle: Vehicle
+    let date: Date
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                Text(viewModel.vehicle.displayTitle)
+                Text(vehicle.displayTitle)
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundStyle(.primary)
 
                 Spacer()
 
-                StatusBadge(status: viewModel.vehicle.auctionStatus(at: date))
+                StatusBadge(status: vehicle.auctionStatus(at: date))
             }
-            
-            Text(viewModel.vehicle.displaySubtitle)
+
+            Text(vehicle.displaySubtitle)
                 .font(.headline)
                 .foregroundStyle(.secondary)
-            
+
             HStack(spacing: 12) {
-                Label(viewModel.vehicle.formattedOdometer, systemImage: "speedometer")
-                Label(viewModel.vehicle.displayLocation, systemImage: "mappin.and.ellipse")
+                Label(vehicle.formattedOdometer, systemImage: "speedometer")
+                Label(vehicle.displayLocation, systemImage: "mappin.and.ellipse")
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .padding(.top, 4)
         }
     }
+}
 
-    // MARK: - Auction Timer Banner
-    private func auctionTimerBanner(at date: Date) -> some View {
-        let status = viewModel.vehicle.auctionStatus(at: date)
-        return HStack {
-            if status == .live {
+// MARK: - Auction Timer Banner
+
+private struct VehicleAuctionTimerBanner: View {
+    let vehicle: Vehicle
+    let date: Date
+
+    var body: some View {
+        let status = vehicle.auctionStatus(at: date)
+        HStack {
+            switch status {
+            case .live:
                 HStack(spacing: 8) {
                     Image(systemName: "timer")
                         .foregroundStyle(.red)
                     Text("Bidding Ends in:")
                         .fontWeight(.medium)
                         .foregroundStyle(.primary)
-                    Text(viewModel.vehicle.auctionEndDate, style: .timer)
+                    Text(vehicle.auctionEndDate, style: .timer)
                         .fontWeight(.bold)
                         .foregroundStyle(.red)
                         .monospacedDigit()
                 }
-            } else if status == .upcoming {
+            case .upcoming:
                 HStack(spacing: 8) {
                     Image(systemName: "calendar")
                         .foregroundStyle(.blue)
                     Text("Auction starts in:")
                         .fontWeight(.medium)
                         .foregroundStyle(.primary)
-                    Text(viewModel.vehicle.auctionStartDate, style: .relative)
+                    Text(vehicle.auctionStartDate, style: .relative)
                         .fontWeight(.bold)
                         .foregroundStyle(.blue)
                 }
-            } else {
+            case .closed:
                 HStack(spacing: 8) {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
@@ -142,14 +145,27 @@ struct VehicleDetailView: View {
             Spacer()
         }
         .padding()
-        .background(timerBannerBgColor(for: status).opacity(0.1))
+        .background(bannerColor(for: status).opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
-    // MARK: - Buy Now Banner
-    @ViewBuilder
-    private func buyNowBanner(at date: Date) -> some View {
-        if viewModel.vehicle.isBuyNowAvailable(at: date), let buyNow = viewModel.vehicle.buyNowPrice {
+    private func bannerColor(for status: AuctionStatus) -> Color {
+        switch status {
+        case .live:     return .red
+        case .upcoming: return .blue
+        case .closed:   return .secondary
+        }
+    }
+}
+
+// MARK: - Buy Now Banner
+
+private struct VehicleBuyNowBanner: View {
+    let vehicle: Vehicle
+    let date: Date
+
+    var body: some View {
+        if vehicle.isBuyNowAvailable(at: date), let buyNow = vehicle.buyNowPrice {
             HStack(spacing: 10) {
                 Image(systemName: "bolt.fill")
                     .foregroundStyle(.green)
@@ -163,7 +179,7 @@ struct VehicleDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(viewModel.vehicle.formattedPrice(buyNow))
+                Text(vehicle.formattedPrice(buyNow))
                     .font(.headline)
                     .fontWeight(.bold)
                     .foregroundStyle(.green)
@@ -173,28 +189,25 @@ struct VehicleDetailView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
+}
 
-    private func timerBannerBgColor(for status: AuctionStatus) -> Color {
-        switch status {
-        case .live: return .red
-        case .upcoming: return .blue
-        case .closed: return .secondary
-        }
-    }
+// MARK: - Dealership Section
 
-    // MARK: - Dealership Section
-    private var dealershipSection: some View {
+private struct VehicleDealershipSection: View {
+    let vehicle: Vehicle
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Seller Details")
                 .font(.headline)
-            
+
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Label(viewModel.vehicle.sellingDealership, systemImage: "building.2.fill")
+                    Label(vehicle.sellingDealership, systemImage: "building.2.fill")
                         .font(.subheadline)
                         .fontWeight(.semibold)
                     Spacer()
-                    Text("Lot \(viewModel.vehicle.lot)")
+                    Text("Lot \(vehicle.lot)")
                         .font(.caption)
                         .fontWeight(.bold)
                         .padding(.horizontal, 8)
@@ -202,8 +215,8 @@ struct VehicleDetailView: View {
                         .background(Color(uiColor: .systemGray5))
                         .clipShape(Capsule())
                 }
-                
-                Label(viewModel.vehicle.displayLocation, systemImage: "mappin.and.ellipse")
+
+                Label(vehicle.displayLocation, systemImage: "mappin.and.ellipse")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -212,42 +225,49 @@ struct VehicleDetailView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
+}
 
-    // MARK: - Bottom Action Bar
-    private func bottomActionBar(at date: Date) -> some View {
-        let status = viewModel.vehicle.auctionStatus(at: date)
-        let isBuyNowAvailable = viewModel.vehicle.isBuyNowAvailable(at: date)
-        return VStack(spacing: 0) {
+// MARK: - Bottom Action Bar
+
+private struct VehicleDetailBottomBar: View {
+    let vehicle: Vehicle
+    let date: Date
+    let participation: BidParticipation?
+    @Binding var showBidSheet: Bool
+
+    var body: some View {
+        let status = vehicle.auctionStatus(at: date)
+        let isBuyNowAvailable = vehicle.isBuyNowAvailable(at: date)
+        VStack(spacing: 0) {
             Divider()
 
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(status == .closed ? "Final Bid" : (viewModel.vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"))
+                    Text(bidLabel(for: status))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .textCase(.uppercase)
 
-                    let currentAmount = viewModel.vehicle.currentBid ?? viewModel.vehicle.startingBid
+                    let currentAmount = vehicle.currentBid ?? vehicle.startingBid
                     Text(currentAmount.formatted(.currency(code: "USD").precision(.fractionLength(0))))
                         .font(.title2)
                         .fontWeight(.bold)
                         .foregroundStyle(status == .closed ? Color.secondary : Color.primary)
 
-                    Text(viewModel.vehicle.bidCount == 0 ? "No bids yet" : "\(viewModel.vehicle.bidCount) bids placed")
+                    Text(vehicle.bidCount == 0 ? "No bids yet" : "\(vehicle.bidCount) bids placed")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    if let participation = viewModel.participation {
+                    if let participation {
                         BidActivityBadge(participation: participation)
                     }
 
-                    ReserveStatusLabel(vehicle: viewModel.vehicle, date: date)
+                    ReserveStatusLabel(vehicle: vehicle, date: date)
                 }
 
                 Spacer()
 
-                // Bid / Buy Now button
-                Button(action: { showBidSheet = true }) {
+                Button { showBidSheet = true } label: {
                     Text(bidButtonTitle(for: status, isBuyNowAvailable: isBuyNowAvailable))
                         .font(.headline)
                         .fontWeight(.bold)
@@ -265,6 +285,11 @@ struct VehicleDetailView: View {
             .padding(.bottom, 24)
             .background(Color(uiColor: .systemBackground))
         }
+    }
+
+    private func bidLabel(for status: AuctionStatus) -> String {
+        if status == .closed { return "Final Bid" }
+        return vehicle.currentBid != nil ? "Current Bid" : "Starting Bid"
     }
 
     private func bidButtonTitle(for status: AuctionStatus, isBuyNowAvailable: Bool) -> String {

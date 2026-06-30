@@ -13,40 +13,49 @@ struct InventoryView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                // Horizontal Filter Badges Bar
-                filterQuickBar
+                InventoryFilterBar(viewModel: viewModel)
                     .padding(.vertical, 8)
                     .background(Color(uiColor: .systemGroupedBackground))
-                
+
                 Divider()
 
                 ZStack {
-                    // Gray background matching system lists
                     Color(uiColor: .systemGroupedBackground)
                         .ignoresSafeArea()
 
                     if viewModel.isLoading && viewModel.vehicles.isEmpty {
-                        loadingView
-                    } else if let errorMessage = viewModel.errorMessage, viewModel.vehicles.isEmpty {
-                        errorView(message: errorMessage)
+                        InventoryLoadingView()
+                    } else if let message = viewModel.errorMessage, viewModel.vehicles.isEmpty {
+                        InventoryErrorView(message: message) {
+                            await viewModel.loadVehicles()
+                        }
                     } else if viewModel.filteredVehicles.isEmpty {
-                        emptyStateView
+                        InventoryEmptyStateView(
+                            filtersAreActive: viewModel.filtersAreActive,
+                            onClear: viewModel.clearFilters
+                        )
                     } else {
-                        inventoryScrollView
+                        InventoryList(viewModel: viewModel)
                     }
                 }
             }
             .navigationTitle("OpenLane Auctions")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $viewModel.searchText, prompt: "Search make, model, year, trim...")
+            .navigationDestination(for: Vehicle.self) { vehicle in
+                VehicleDetailView(viewModel: viewModel.makeDetailViewModel(for: vehicle))
+            }
             .task {
                 await viewModel.loadVehicles()
             }
         }
     }
+}
 
-    // MARK: - Loading View
-    private var loadingView: some View {
+// MARK: - Loading
+
+private struct InventoryLoadingView: View {
+    var body: some View {
         VStack(spacing: 12) {
             ProgressView()
                 .scaleEffect(1.2)
@@ -55,9 +64,15 @@ struct InventoryView: View {
                 .foregroundStyle(.secondary)
         }
     }
+}
 
-    // MARK: - Error View
-    private func errorView(message: String) -> some View {
+// MARK: - Error
+
+private struct InventoryErrorView: View {
+    let message: String
+    let onRetry: () async -> Void
+
+    var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 44))
@@ -70,16 +85,20 @@ struct InventoryView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
             Button("Retry") {
-                Task {
-                    await viewModel.loadVehicles()
-                }
+                Task { await onRetry() }
             }
             .buttonStyle(.borderedProminent)
         }
     }
+}
 
-    // MARK: - Empty State View
-    private var emptyStateView: some View {
+// MARK: - Empty State
+
+private struct InventoryEmptyStateView: View {
+    let filtersAreActive: Bool
+    let onClear: () -> Void
+
+    var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "car.2.fill")
                 .font(.system(size: 50))
@@ -91,100 +110,22 @@ struct InventoryView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
-            
-            if viewModel.filtersAreActive {
-                Button("Clear Filters") {
-                    viewModel.clearFilters()
-                }
-                .buttonStyle(.bordered)
+
+            if filtersAreActive {
+                Button("Clear Filters", action: onClear)
+                    .buttonStyle(.bordered)
             }
         }
     }
+}
 
-    // MARK: - Filter Quick Bar
-    private var filterQuickBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                // Status Filter Button
-                Menu {
-                    Button("All Statuses", action: { viewModel.selectedStatusFilter = nil })
-                    ForEach(AuctionStatus.allCases, id: \.self) { status in
-                        Button(status.displayName) { viewModel.selectedStatusFilter = status }
-                    }
-                } label: {
-                    filterBadgeLabel(
-                        title: viewModel.selectedStatusFilter?.displayName ?? "All Statuses",
-                        isActive: viewModel.selectedStatusFilter != nil
-                    )
-                }
+// MARK: - Filter Badge
 
-                // Make Filter Button
-                Menu {
-                    Button("All Makes", action: { viewModel.selectedMakeFilter = nil })
-                    ForEach(viewModel.availableMakes, id: \.self) { make in
-                        Button(make) { viewModel.selectedMakeFilter = make }
-                    }
-                } label: {
-                    filterBadgeLabel(
-                        title: viewModel.selectedMakeFilter ?? "All Makes",
-                        isActive: viewModel.selectedMakeFilter != nil
-                    )
-                }
+private struct FilterBadge: View {
+    let title: String
+    let isActive: Bool
 
-                // Body Style Filter Button
-                Menu {
-                    Button("All Body Styles", action: { viewModel.selectedBodyStyleFilter = nil })
-                    ForEach(viewModel.availableBodyStyles, id: \.self) { style in
-                        Button(style) { viewModel.selectedBodyStyleFilter = style }
-                    }
-                } label: {
-                    filterBadgeLabel(
-                        title: viewModel.selectedBodyStyleFilter ?? "All Body Styles",
-                        isActive: viewModel.selectedBodyStyleFilter != nil
-                    )
-                }
-
-                // Saved / Watchlist toggle
-                Button(action: { viewModel.showSavedOnly.toggle() }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: viewModel.showSavedOnly ? "heart.fill" : "heart")
-                        Text(viewModel.favoritesCount > 0 ? "Saved (\(viewModel.favoritesCount))" : "Saved")
-                    }
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(viewModel.showSavedOnly ? Color.red : Color(uiColor: .tertiarySystemGroupedBackground))
-                    .foregroundStyle(viewModel.showSavedOnly ? .white : .primary)
-                    .clipShape(Capsule())
-                    .overlay(
-                        Capsule()
-                            .stroke(viewModel.showSavedOnly ? Color.red : Color(uiColor: .separator), lineWidth: 0.5)
-                    )
-                }
-
-                // Clear Filters indicator
-                if viewModel.filtersAreActive {
-                    Button(action: { viewModel.clearFilters() }) {
-                        HStack(spacing: 4) {
-                            Text("Clear")
-                            Image(systemName: "xmark.circle.fill")
-                        }
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.red.opacity(0.1))
-                        .foregroundStyle(.red)
-                        .clipShape(Capsule())
-                    }
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-
-    private func filterBadgeLabel(title: String, isActive: Bool) -> some View {
+    var body: some View {
         HStack(spacing: 4) {
             Text(title)
             Image(systemName: "chevron.down")
@@ -202,70 +143,159 @@ struct InventoryView: View {
                 .stroke(isActive ? Color.blue : Color(uiColor: .separator), lineWidth: 0.5)
         )
     }
+}
 
-    // MARK: - Scroll View List
-    private var inventoryScrollView: some View {
-        ScrollView {
-            resultsSortBar
+// MARK: - Filter Bar
 
-            LazyVStack(spacing: 16) {
-                ForEach(viewModel.filteredVehicles) { vehicle in
-                    // The heart is overlaid on top of (and outside) the
-                    // NavigationLink so tapping it toggles the watchlist instead
-                    // of pushing the detail screen.
-                    ZStack(alignment: .topTrailing) {
-                        NavigationLink(destination: VehicleDetailView(viewModel: viewModel.makeDetailViewModel(for: vehicle))) {
-                            VehicleCard(vehicle: vehicle, participation: viewModel.participation(for: vehicle))
-                                .contentShape(Rectangle()) // makes entire card area tappable
+private struct InventoryFilterBar: View {
+    @Bindable var viewModel: InventoryViewModel
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                Menu {
+                    Button("All Statuses") { viewModel.statusFilterSelected(nil) }
+                    ForEach(AuctionStatus.allCases, id: \.self) { status in
+                        Button(status.displayName) { viewModel.statusFilterSelected(status) }
+                    }
+                } label: {
+                    FilterBadge(
+                        title: viewModel.selectedStatusFilter?.displayName ?? "All Statuses",
+                        isActive: viewModel.selectedStatusFilter != nil
+                    )
+                }
+
+                Menu {
+                    Button("All Makes") { viewModel.makeFilterSelected(nil) }
+                    ForEach(viewModel.availableMakes, id: \.self) { make in
+                        Button(make) { viewModel.makeFilterSelected(make) }
+                    }
+                } label: {
+                    FilterBadge(
+                        title: viewModel.selectedMakeFilter ?? "All Makes",
+                        isActive: viewModel.selectedMakeFilter != nil
+                    )
+                }
+
+                Menu {
+                    Button("All Body Styles") { viewModel.bodyStyleFilterSelected(nil) }
+                    ForEach(viewModel.availableBodyStyles, id: \.self) { style in
+                        Button(style) { viewModel.bodyStyleFilterSelected(style) }
+                    }
+                } label: {
+                    FilterBadge(
+                        title: viewModel.selectedBodyStyleFilter ?? "All Body Styles",
+                        isActive: viewModel.selectedBodyStyleFilter != nil
+                    )
+                }
+
+                Button { viewModel.savedOnlyToggled() } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: viewModel.showSavedOnly ? "heart.fill" : "heart")
+                        Text(viewModel.favoritesCount > 0 ? "Saved (\(viewModel.favoritesCount))" : "Saved")
+                    }
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(viewModel.showSavedOnly ? Color.red : Color(uiColor: .tertiarySystemGroupedBackground))
+                    .foregroundStyle(viewModel.showSavedOnly ? .white : .primary)
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(viewModel.showSavedOnly ? Color.red : Color(uiColor: .separator), lineWidth: 0.5)
+                    )
+                }
+
+                if viewModel.filtersAreActive {
+                    Button { viewModel.clearFilters() } label: {
+                        HStack(spacing: 4) {
+                            Text("Clear")
+                            Image(systemName: "xmark.circle.fill")
                         }
-                        .buttonStyle(PlainButtonStyle()) // disables standard NavigationLink blue text/fade styling
-
-                        FavoriteButton(isFavorite: viewModel.isFavorite(vehicle.id), overlay: true) {
-                            viewModel.toggleFavorite(vehicle.id)
-                        }
-                        .padding(8)
+                        .font(.caption)
+                        .fontWeight(.bold)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.red.opacity(0.1))
+                        .foregroundStyle(.red)
+                        .clipShape(Capsule())
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 12)
-        }
-        .refreshable {
-            await viewModel.loadVehicles()
+            .padding(.horizontal)
         }
     }
+}
 
-    // MARK: - Results / Sort Bar
-    private var resultsSortBar: some View {
+// MARK: - Sort Bar
+
+private struct InventorySortBar: View {
+    let count: Int
+    let sortOption: InventoryViewModel.SortOption
+    let onSortChanged: (InventoryViewModel.SortOption) -> Void
+
+    var body: some View {
         HStack {
-            Text("Showing \(viewModel.filteredVehicles.count) vehicles")
+            Text("Showing \(count) vehicles")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             Spacer()
 
-            Menu {
+            Picker("Sort", selection: Binding(get: { sortOption }, set: { onSortChanged($0) })) {
                 ForEach(InventoryViewModel.SortOption.allCases) { option in
-                    Button(action: { viewModel.sortOption = option }) {
-                        if viewModel.sortOption == option {
-                            Label(option.rawValue, systemImage: "checkmark")
-                        } else {
-                            Text(option.rawValue)
-                        }
-                    }
+                    Text(option.displayName).tag(option)
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.arrow.down")
-                    Text("Sort: \(viewModel.sortOption.rawValue)")
-                }
-                .font(.caption)
-                .fontWeight(.semibold)
-                .foregroundStyle(.blue)
             }
+            .pickerStyle(.menu)
+            .font(.caption)
+            .fontWeight(.semibold)
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 4)
+    }
+}
+
+// MARK: - List
+
+private struct InventoryList: View {
+    @Bindable var viewModel: InventoryViewModel
+
+    var body: some View {
+        List {
+            InventorySortBar(
+                count: viewModel.filteredVehicles.count,
+                sortOption: viewModel.sortOption,
+                onSortChanged: viewModel.sortOptionSelected
+            )
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+
+            ForEach(viewModel.filteredVehicles) { vehicle in
+                ZStack(alignment: .topTrailing) {
+                    VehicleCard(vehicle: vehicle, participation: viewModel.participation(for: vehicle))
+                        .contentShape(Rectangle())
+                        .background {
+                            NavigationLink(value: vehicle) { EmptyView() }
+                        }
+
+                    FavoriteButton(isFavorite: viewModel.isFavorite(vehicle.id), overlay: true) {
+                        viewModel.toggleFavorite(vehicle.id)
+                    }
+                    .padding(8)
+                }
+                .listRowBackground(Color(uiColor: .systemGroupedBackground))
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            }
+        }
+        .listStyle(.plain)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .refreshable {
+            await viewModel.loadVehicles()
+        }
     }
 }

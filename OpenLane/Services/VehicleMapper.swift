@@ -67,7 +67,7 @@ enum VehicleMapper {
 
         let stable = vehicle.vin.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
         let durationHours = 12 + (stable % 25)
-        let end = start.addingTimeInterval(TimeInterval(durationHours * 3600))
+        let end = start.addingTimeInterval(TimeInterval(durationHours * 360))
 
         return (start, end)
     }

@@ -11,8 +11,8 @@ import Observation
 @Observable
 @MainActor
 final class VehicleDetailViewModel {
-    private let service: VehicleServiceProtocol
-    private let activity: BidActivityStoring
+    private let service: any VehicleServiceProtocol
+    private let activity: any BidActivityStoring
     private var updateVehicleTask: Task<Void, Never>?
 
     var vehicle: Vehicle
@@ -21,7 +21,7 @@ final class VehicleDetailViewModel {
     var bidErrorMessage: String? = nil
     var showSuccessMessage: Bool = false
     
-    init(vehicle: Vehicle, activity: any BidActivityStoring, service: VehicleServiceProtocol) {
+    init(vehicle: Vehicle, activity: any BidActivityStoring, service: any VehicleServiceProtocol) {
         self.vehicle = vehicle
         self.activity = activity
         self.service = service

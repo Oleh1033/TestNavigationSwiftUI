@@ -11,31 +11,41 @@ import Observation
 @Observable
 @MainActor
 final class InventoryViewModel {
-    enum SortOption: String, CaseIterable, Identifiable {
-        case endingSoonest = "Ending soonest"
-        case lowestPrice = "Lowest price"
-        case highestPrice = "Highest price"
-        case lowestMileage = "Lowest mileage"
-        var id: String { rawValue }
+    enum SortOption: CaseIterable, Identifiable {
+        case endingSoonest
+        case lowestPrice
+        case highestPrice
+        case lowestMileage
+
+        var id: Self { self }
+
+        var displayName: String {
+            switch self {
+            case .endingSoonest: return String(localized: "Ending soonest")
+            case .lowestPrice:   return String(localized: "Lowest price")
+            case .highestPrice:  return String(localized: "Highest price")
+            case .lowestMileage: return String(localized: "Lowest mileage")
+            }
+        }
     }
 
-    private let service: VehicleServiceProtocol
+    private let service: any VehicleServiceProtocol
     private let activity: any BidActivityStoring
     private var updateVehicleTask: Task<Void, Never>?
 
-    var vehicles: [Vehicle] = []
+    private(set) var vehicles: [Vehicle] = []
     var searchText: String = ""
-    var selectedMakeFilter: String?
-    var selectedBodyStyleFilter: String?
-    var selectedStatusFilter: AuctionStatus?
-    var sortOption: SortOption = .endingSoonest
-    var showSavedOnly: Bool = false
-    var isLoading: Bool = false
-    var errorMessage: String?
+    private(set) var selectedMakeFilter: String?
+    private(set) var selectedBodyStyleFilter: String?
+    private(set) var selectedStatusFilter: AuctionStatus?
+    private(set) var sortOption: SortOption = .endingSoonest
+    private(set) var showSavedOnly: Bool = false
+    private(set) var isLoading: Bool = false
+    private(set) var errorMessage: String?
     private(set) var availableMakes: [String] = []
     private(set) var availableBodyStyles: [String] = []
 
-    init(activity: any BidActivityStoring, service: VehicleServiceProtocol) {
+    init(activity: any BidActivityStoring, service: any VehicleServiceProtocol) {
         self.activity = activity
         self.service = service
         
@@ -78,6 +88,28 @@ final class InventoryViewModel {
         activity.participation(for: vehicle)
     }
 
+    // MARK: - Filter Actions
+
+    func statusFilterSelected(_ status: AuctionStatus?) {
+        selectedStatusFilter = status
+    }
+
+    func makeFilterSelected(_ make: String?) {
+        selectedMakeFilter = make
+    }
+
+    func bodyStyleFilterSelected(_ style: String?) {
+        selectedBodyStyleFilter = style
+    }
+
+    func savedOnlyToggled() {
+        showSavedOnly.toggle()
+    }
+
+    func sortOptionSelected(_ option: SortOption) {
+        sortOption = option
+    }
+
     // MARK: - Actions
 
     func loadVehicles() async {
@@ -103,38 +135,21 @@ final class InventoryViewModel {
 
     var filteredVehicles: [Vehicle] {
         vehicles.filter { vehicle in
-            // Search text filter
             if !searchText.isEmpty {
-                let query = searchText.lowercased()
-                let matchesSearch = vehicle.make.lowercased().contains(query) ||
-                    vehicle.model.lowercased().contains(query) ||
-                    String(vehicle.year).contains(query) ||
-                    vehicle.trim.lowercased().contains(query) ||
-                    vehicle.bodyStyle.lowercased().contains(query) ||
-                    vehicle.vin.lowercased().contains(query)
-                
-                guard matchesSearch else { return false }
+                let q = searchText.lowercased()
+                let matches = vehicle.make.lowercased().contains(q)
+                    || vehicle.model.lowercased().contains(q)
+                    || String(vehicle.year).contains(q)
+                    || vehicle.trim.lowercased().contains(q)
+                    || vehicle.bodyStyle.lowercased().contains(q)
+                    || vehicle.vin.lowercased().contains(q)
+                if !matches { return false }
             }
 
-            // Make filter
-            if let selectedMake = selectedMakeFilter {
-                guard vehicle.make == selectedMake else { return false }
-            }
-
-            // Body style filter
-            if let selectedBodyStyle = selectedBodyStyleFilter {
-                guard vehicle.bodyStyle.lowercased() == selectedBodyStyle.lowercased() else { return false }
-            }
-
-            // Status filter
-            if let selectedStatus = selectedStatusFilter {
-                guard vehicle.auctionStatus == selectedStatus else { return false }
-            }
-
-            // Saved / watchlist filter
-            if showSavedOnly {
-                guard activity.isFavorite(vehicle.id) else { return false }
-            }
+            if let make = selectedMakeFilter, vehicle.make != make { return false }
+            if let style = selectedBodyStyleFilter, vehicle.bodyStyle.lowercased() != style.lowercased() { return false }
+            if let status = selectedStatusFilter, vehicle.auctionStatus != status { return false }
+            if showSavedOnly, !activity.isFavorite(vehicle.id) { return false }
 
             return true
         }
